@@ -1,0 +1,199 @@
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------
+    // Cart documents: UID-scoped. One cart document per Firebase Auth UID.
+    // Document ID is the UID itself; only the owning UID may read/write.
+    // ------------------------------------------------------------------
+    match /carts/{uid} {
+
+      // Read: only the authenticated owner may read their own cart.
+      allow read: if request.auth != null
+        && request.auth.uid == uid;
+
+      // Create: only the authenticated owner may create their cart.
+      // The `uid` field must match both the document ID and request.auth.uid.
+      // Unexpected fields are rejected via key whitelisting.
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.schema == 'dealsonwheels.cart'
+        && request.resource.data.version == 2
+        && request.resource.data.currency == 'PKR'
+        && request.resource.data.identityType in ['anonymous', 'customer']
+        && request.resource.data.keys().hasOnly([
+          'schema', 'version', 'currency', 'uid', 'identityType',
+          'itemCount', 'unitCount', 'totalOverflowQuantity',
+          'unresolvedLineCount', 'resolvedLineCount',
+          'updatedAt', 'syncedAt', 'pendingWrites', 'lastError',
+          'revision'
+        ])
+        && request.resource.data.revision is int
+        && request.resource.data.revision >= 0;
+
+      // Update: only the authenticated owner may update.
+      // The `uid` field is immutable and must match request.auth.uid.
+      allow update: if request.auth != null
+        && request.auth.uid == uid
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.schema == 'dealsonwheels.cart'
+        && request.resource.data.version == 2
+        && request.resource.data.currency == 'PKR'
+        && request.resource.data.identityType in ['anonymous', 'customer']
+        && request.resource.data.keys().hasOnly([
+          'schema', 'version', 'currency', 'uid', 'identityType',
+          'itemCount', 'unitCount', 'totalOverflowQuantity',
+          'unresolvedLineCount', 'resolvedLineCount',
+          'updatedAt', 'syncedAt', 'pendingWrites', 'lastError',
+          'revision'
+        ])
+        && request.resource.data.revision is int
+        && request.resource.data.revision >= 0;
+
+      // Delete: only the authenticated owner may delete their cart.
+      allow delete: if request.auth != null
+        && request.auth.uid == uid;
+
+      // ------------------------------------------------------------------
+      // Cart line subcollection: carts/{uid}/items/{productId}
+      // Document ID is the canonical product ID (or a __legacy__-prefixed key).
+      // ------------------------------------------------------------------
+      match /items/{productId} {
+
+        // Read: only the authenticated owner of the parent cart.
+        allow read: if request.auth != null
+          && request.auth.uid == uid;
+
+        // Create: owner of parent cart.
+        // For catalog entries: productId field must match doc ID.
+        // For legacy entries: productId may be null (doc ID uses a __legacy__-prefixed key by convention).
+        allow create: if request.auth != null
+          && request.auth.uid == uid
+          && request.resource.data.source in ['catalog', 'legacy']
+          && (
+            (request.resource.data.source == 'catalog'
+              && request.resource.data.productId == productId)
+            || (request.resource.data.source == 'legacy'
+              && request.resource.data.productId == null)
+          )
+          && request.resource.data.quantity is int
+          && request.resource.data.quantity >= 1
+          && request.resource.data.quantity <= 99
+          && request.resource.data.overflowQuantity is int
+          && request.resource.data.overflowQuantity >= 0
+          && (request.resource.data.unitPrice == null
+            || (request.resource.data.unitPrice.currency == 'PKR'
+              && request.resource.data.unitPrice.amountMinor is int
+              && request.resource.data.unitPrice.amountMinor >= 0))
+          && (request.resource.data.priceStatus in [
+                'resolved',
+                'unsupported-currency',
+                'ambiguous-currency',
+                'invalid',
+                'missing'
+              ])
+          && request.resource.data.addedAt is int
+          && request.resource.data.keys().hasOnly([
+            'productId', 'source', 'name', 'description', 'image',
+            'quantity', 'overflowQuantity', 'unitPrice',
+            'legacyPrice', 'priceStatus', 'priceStatusDetail',
+            'addedAt', 'updatedAt'
+          ]);
+
+        // Update: owner of parent cart. productId field is immutable.
+        allow update: if request.auth != null
+          && request.auth.uid == uid
+          && resource.data.productId == productId
+          && request.resource.data.source in ['catalog', 'legacy']
+          && (
+            (request.resource.data.source == 'catalog'
+              && request.resource.data.productId == productId)
+            || (request.resource.data.source == 'legacy'
+              && request.resource.data.productId == null)
+          )
+          && request.resource.data.quantity is int
+          && request.resource.data.quantity >= 1
+          && request.resource.data.quantity <= 99
+          && request.resource.data.overflowQuantity is int
+          && request.resource.data.overflowQuantity >= 0
+          && (request.resource.data.unitPrice == null
+            || (request.resource.data.unitPrice.currency == 'PKR'
+              && request.resource.data.unitPrice.amountMinor is int
+              && request.resource.data.unitPrice.amountMinor >= 0))
+          && (request.resource.data.priceStatus in [
+                'resolved',
+                'unsupported-currency',
+                'ambiguous-currency',
+                'invalid',
+                'missing'
+              ])
+          && request.resource.data.keys().hasOnly([
+            'productId', 'source', 'name', 'description', 'image',
+            'quantity', 'overflowQuantity', 'unitPrice',
+            'legacyPrice', 'priceStatus', 'priceStatusDetail',
+            'addedAt', 'updatedAt'
+          ]);
+
+        // Delete: only the authenticated owner of the parent cart.
+        allow delete: if request.auth != null
+          && request.auth.uid == uid;
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // Orders: UID-scoped read, server-only write.
+    // ------------------------------------------------------------------
+    match /orders/{orderId} {
+      // Read: only the owning customer or an admin may read.
+      allow read: if request.auth != null
+        && (resource.data.customerUid == request.auth.uid
+            || request.auth.token.admin == true);
+
+      // Create/Update/Delete: only server-side (Admin SDK bypasses rules).
+      allow create, update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Order idempotency records: server-only.
+    // ------------------------------------------------------------------
+    match /orderIntentments/{key} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Products: public read, admin-only write.
+    // ------------------------------------------------------------------
+    match /products/{productId} {
+      // Read: anyone can read products (public catalog).
+      allow read: if true;
+
+      // Create/Update: admin only (server-verified custom claim), with
+      // field validation so malformed documents cannot enter the customer
+      // catalog (CP12).
+      allow create, update: if request.auth != null
+        && request.auth.token.admin == true
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 200
+        && request.resource.data.priceMinor is int
+        && request.resource.data.priceMinor >= 0
+        && request.resource.data.currency == 'PKR'
+        && request.resource.data.categoryId in ['exterior', 'interior', 'tech']
+        && request.resource.data.childId is string;
+
+      // Delete: admin only.
+      allow delete: if request.auth != null
+        && request.auth.token.admin == true;
+    }
+
+    // ------------------------------------------------------------------
+    // Default deny: all other collections and documents are inaccessible
+    // unless explicitly allowed above. This prevents accidental exposure
+    // of admin-managed or protected collections.
+    // ------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

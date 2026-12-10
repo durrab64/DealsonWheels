@@ -1,0 +1,8 @@
+{
+  "projects": {
+    "default": "dealsonwheels-92e55",
+    "staging": "dealsonwheels-staging-92e55"
+  },
+  "targets": {},
+  "etags": {}
+}

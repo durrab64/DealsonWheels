@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     env: {
+      VITE_CART_PROVIDER: 'mock',
       VITE_FIREBASE_API_KEY: 'test-api-key',
       VITE_FIREBASE_AUTH_DOMAIN: 'test.firebaseapp.com',
       VITE_FIREBASE_PROJECT_ID: 'test-project',
