@@ -2,8 +2,12 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ChevronRight, ShoppingCart, Star, Package, Truck, Shield, Check, Info, User } from 'lucide-react';
 import { motion, useInView } from 'framer-motion';
-import { getProductDetail } from '../data/catalogRepository';
+import { getProductDetail, getCategory, getChildCategory } from '../data/catalogRepository';
 import { useCart } from '../context/CartContext';
+import { formatMoney } from '../data/money';
+import { useManagedProducts } from '../hooks/useManagedProducts';
+import SafeImage from '../components/SafeImage';
+import { UNAVAILABLE_MANAGED_MESSAGE } from '../data/cartAvailability';
 
 const ProductPage = () => {
     const { type, childId, productId } = useParams();
@@ -22,16 +26,54 @@ const ProductPage = () => {
         window.scrollTo(0, 0);
     }, [type, childId, productId]);
 
-    // Resolve the product synchronously so a valid page never flashes a
-    // not-found state while an effect runs. Parts product IDs are intentionally
-    // not validated; the existing placeholder content is shown for any productId
-    // under a real child category.
-    const product = useMemo(
+    // Static catalog resolution (synchronous, never flashes not-found).
+    const staticProduct = useMemo(
         () => getProductDetail(type, childId, productId),
         [type, childId, productId]
     );
 
+    // Managed (Firestore) products (CP12): only consulted when the static
+    // catalog has no record for this ID.
+    const { managedProducts, managedLoading } = useManagedProducts();
+    const managedProduct = useMemo(
+        () =>
+            !staticProduct && !managedLoading
+                ? managedProducts.find(
+                      (p) => p.id === productId && p.categoryId === type && p.childId === childId
+                  ) || null
+                : null,
+        [staticProduct, managedProducts, managedLoading, productId, type, childId]
+    );
+
+    const product = staticProduct || (managedProduct
+        ? {
+              id: managedProduct.id,
+              name: managedProduct.name,
+              description: managedProduct.description,
+              price: { currency: managedProduct.currency, amountMinor: managedProduct.priceMinor },
+              originalPrice: { currency: managedProduct.currency, amountMinor: managedProduct.originalPriceMinor },
+              discount: managedProduct.discountPercent,
+              rating: null,
+              reviews: null,
+              reviewCount: null,
+              image: managedProduct.image,
+              categoryTitle: getCategory(type)?.title,
+              childName: getChildCategory(type, childId)?.name,
+              specifications: {},
+              features: [],
+              managed: true,
+          }
+        : null);
+
     if (!product) {
+        // Do not flash not-found while the managed catalog is still loading.
+        if (managedLoading) {
+            return (
+                <div className="min-h-screen bg-black text-white flex items-center justify-center">
+                    <p>Loading product...</p>
+                </div>
+            );
+        }
         return (
             <div className="min-h-screen bg-black text-white flex items-center justify-center">
                 <p>Product not found</p>
@@ -71,7 +113,7 @@ const ProductPage = () => {
         <div className="min-h-screen bg-black text-white">
             {/* Hero Section */}
             <div className="category-hero">
-                <div className="category-hero-bg" style={{ backgroundImage: `url(${product.image})` }} />
+                <div className="category-hero-bg" style={product.image ? { backgroundImage: `url(${product.image})` } : undefined} />
                 <div className="category-hero-overlay" />
 
                 <div className="container relative z-10">
@@ -108,7 +150,7 @@ const ProductPage = () => {
                     >
                         {/* Left: Product Image */}
                         <div className="product-horizontal-image">
-                            <img
+                            <SafeImage
                                 src={product.image}
                                 alt={product.name}
                                 referrerPolicy="no-referrer"
@@ -122,14 +164,16 @@ const ProductPage = () => {
                                 {/* Title & Rating */}
                                 <div>
                                     <h2 className="font-bold text-white mb-4 tracking-tight" style={{ fontSize: '1.6rem', lineHeight: '1.2', fontWeight: '700' }}>{product.name}</h2>
-                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2" style={{ fontSize: '0.96rem' }}>
-                                        <div className="flex items-center gap-2">
-                                            <Star size={19} className="text-yellow-400 fill-yellow-400" />
-                                            <span className="text-white font-bold">{product.rating}</span>
+                                    {product.rating != null && (
+                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2" style={{ fontSize: '0.96rem' }}>
+                                            <div className="flex items-center gap-2">
+                                                <Star size={19} className="text-yellow-400 fill-yellow-400" />
+                                                <span className="text-white font-bold">{product.rating}</span>
+                                            </div>
+                                            <span className="text-zinc-500">•</span>
+                                            <span className="text-zinc-300 font-medium">{product.reviews} reviews</span>
                                         </div>
-                                        <span className="text-zinc-500">•</span>
-                                        <span className="text-zinc-300 font-medium">{product.reviews} reviews</span>
-                                    </div>
+                                    )}
                                 </div>
 
                                 {/* Description */}
@@ -169,42 +213,56 @@ const ProductPage = () => {
                                 {/* Price & Add to Cart - At Bottom */}
                                 <div style={{ marginTop: 'auto' }}>
                                     <div className="flex flex-wrap items-center gap-3 mb-6">
-                                        <div className="text-white" style={{ fontSize: '2rem', fontWeight: '800', letterSpacing: '-0.02em' }}>{product.price}</div>
-                                        <div className="flex flex-col items-start justify-end" style={{ paddingBottom: '0.8rem' }}>
-                                            <span
-                                                className="text-zinc-400 font-medium"
-                                                style={{
-                                                    fontSize: '1.6rem',
-                                                    textDecoration: 'line-through',
-                                                    textDecorationColor: '#ef4444',
-                                                    textDecorationThickness: '2.4px'
-                                                }}
-                                            >
-                                                $499.00
-                                            </span>
-                                            <span className="bg-emerald-500/20 text-emerald-400 px-2 py-1 rounded-lg text-xs font-bold mt-1">Save 20%</span>
-                                        </div>
+                                        <div className="text-white" style={{ fontSize: '2rem', fontWeight: '800', letterSpacing: '-0.02em' }}>{formatMoney(product.price)}</div>
+                                        {product.discount > 0 && (
+                                            <div className="flex flex-col items-start justify-end" style={{ paddingBottom: '0.8rem' }}>
+                                                <span
+                                                    className="text-zinc-400 font-medium"
+                                                    style={{
+                                                        fontSize: '1.6rem',
+                                                        textDecoration: 'line-through',
+                                                        textDecorationColor: '#ef4444',
+                                                        textDecorationThickness: '2.4px'
+                                                    }}
+                                                >
+                                                    {formatMoney(product.originalPrice)}
+                                                </span>
+                                                <span className="bg-emerald-500/20 text-emerald-400 px-2 py-1 rounded-lg text-xs font-bold mt-1">
+                                                    {product.discount}% OFF
+                                                </span>
+                                            </div>
+                                        )}
                                     </div>
 
-                                    <button
-                                        onClick={handleAddToCart}
-                                        className="font-bold rounded-xl flex items-center justify-center"
-                                        style={{
-                                            fontSize: '0.8rem',
-                                            padding: '0.8rem 1.2rem',
-                                            width: '100%',
-                                            gap: '12px',
-                                            backgroundColor: '#ffffff',
-                                            color: '#000000',
-                                            border: '1px solid rgba(255, 255, 255, 0.1)',
-                                            transition: 'all 0.2s'
-                                        }}
-                                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#e5e5e5'}
-                                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#ffffff'}
-                                    >
-                                        <ShoppingCart size={16} style={{ color: '#000000' }} />
-                                        <span style={{ color: '#000000' }}>Add to Cart</span>
-                                    </button>
+                                    {product.managed ? (
+                                        <div
+                                            className="rounded-xl text-center text-sm text-amber-400 border border-amber-400/30 bg-amber-400/10"
+                                            style={{ padding: '0.8rem 1.2rem', width: '100%' }}
+                                            role="status"
+                                        >
+                                            {UNAVAILABLE_MANAGED_MESSAGE}
+                                        </div>
+                                    ) : (
+                                        <button
+                                            onClick={handleAddToCart}
+                                            className="font-bold rounded-xl flex items-center justify-center"
+                                            style={{
+                                                fontSize: '0.8rem',
+                                                padding: '0.8rem 1.2rem',
+                                                width: '100%',
+                                                gap: '12px',
+                                                backgroundColor: '#ffffff',
+                                                color: '#000000',
+                                                border: '1px solid rgba(255, 255, 255, 0.1)',
+                                                transition: 'all 0.2s'
+                                            }}
+                                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#e5e5e5'}
+                                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#ffffff'}
+                                        >
+                                            <ShoppingCart size={16} style={{ color: '#000000' }} />
+                                            <span style={{ color: '#000000' }}>Add to Cart</span>
+                                        </button>
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -277,20 +335,6 @@ const ProductPage = () => {
 
                             {activeTab === 'shipping' && (
                                 <div className="tab-content-grid">
-                                    <motion.div
-                                        initial={{ opacity: 0, y: 10 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ delay: 0.1 }}
-                                        className="shipping-card"
-                                    >
-                                        <div className="shipping-header">
-                                            <div className="shipping-icon-box">
-                                                <Truck size={32} />
-                                            </div>
-                                            <h3 className="shipping-title">Free Shipping</h3>
-                                        </div>
-                                        <p className="shipping-text">Free standard shipping on all orders over $100. Expedited shipping available at checkout.</p>
-                                    </motion.div>
                                     <motion.div
                                         initial={{ opacity: 0, y: 10 }}
                                         animate={{ opacity: 1, y: 0 }}

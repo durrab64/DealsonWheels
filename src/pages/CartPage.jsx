@@ -1,16 +1,21 @@
-import React from 'react';
+﻿import React from 'react';
 import { Link } from 'react-router-dom';
 import { Trash2, Plus, Minus, ShoppingBag, ArrowLeft, Box } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { formatMoney } from '../data/money';
+import { partitionCartItems, isCartItemUnavailable, UNAVAILABLE_MANAGED_MESSAGE } from '../data/cartAvailability';
 import GuestCartRecovery from '../components/GuestCartRecovery';
+import { GuestCartMigrationBanner } from '../components/GuestCartMigrationPrompt';
 
 const CartPage = () => {
-    const { cartItems, updateQuantity, removeFromCart, cartTotal } = useCart();
+    const { cartItems, updateQuantity, removeFromCart, cartTotals, cartHydrated, isHydrating } = useCart();
 
-    const subtotal = cartTotal;
-    const shipping = 0; // Free shipping
-    const tax = subtotal * 0.1; // 10% tax
-    const total = subtotal + shipping + tax;
+    const subtotal = cartTotals.subtotal;
+    const total = cartTotals.total;
+    // Managed products cannot be purchased (trusted server catalog does not
+    // know them). Existing entries are preserved and flagged, never deleted.
+    const { unavailable } = partitionCartItems(cartItems);
+    const hasUnavailable = unavailable.length > 0;
 
     return (
         <div className="cart-page-container">
@@ -26,11 +31,19 @@ const CartPage = () => {
                     <p className="cart-subtitle">{cartItems.length} items in your cart</p>
                 </div>
 
+                <GuestCartMigrationBanner />
+
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
                     {/* Cart Items */}
                     <div className="lg:col-span-8 space-y-6">
-                        {cartItems.length === 0 ? (
+                        {!cartHydrated && isHydrating ? (
+                            <div className="cart-loading-state">
+                                <ShoppingBag size={64} className="mx-auto text-zinc-700 mb-4 animate-pulse" />
+                                <h2 className="text-2xl font-semibold text-white mb-2">Loading your cart...</h2>
+                                <p className="text-gray-400 mb-6">Please wait while we load your items.</p>
+                            </div>
+                        ) : cartItems.length === 0 ? (
                             <div className="cart-empty-state">
                                 <ShoppingBag size={64} className="mx-auto text-zinc-700 mb-4" />
                                 <h2 className="text-2xl font-semibold text-white mb-2">Your cart is empty</h2>
@@ -43,6 +56,11 @@ const CartPage = () => {
                         ) : (
                             cartItems.map((item) => (
                                 <div key={item.id} className="cart-item-card">
+                                    {isCartItemUnavailable(item) && (
+                                        <p className="text-amber-400 text-sm w-full" role="status">
+                                            {UNAVAILABLE_MANAGED_MESSAGE} Remove this item to continue to checkout.
+                                        </p>
+                                    )}
                                     {/* Left: Image Placeholder */}
                                     <div className="cart-item-image-wrapper">
                                         {item.image ? (
@@ -79,7 +97,7 @@ const CartPage = () => {
                                                 >
                                                     <Minus size={16} />
                                                 </button>
-                                                <span className="cart-qty-value">{item.quantity}</span>
+                                                <span className="cart-qty-value">{item.quantity}{item.overflowQuantity > 0 ? ` (+${item.overflowQuantity} awaiting resolution)` : ''}</span>
                                                 <button
                                                     onClick={() => updateQuantity(item.id, item.quantity + 1)}
                                                     className="cart-qty-btn"
@@ -90,7 +108,9 @@ const CartPage = () => {
                                             </div>
 
                                             <div className="cart-item-price">
-                                                {item.price}
+                                                {item.priceStatus === 'resolved' && item.unitPrice
+                                                    ? formatMoney(item.unitPrice)
+                                                    : item.legacyPrice || item.price || '--'}
                                             </div>
                                         </div>
                                     </div>
@@ -105,35 +125,48 @@ const CartPage = () => {
                             <h2 className="text-xl font-bold text-white mb-6">Order Summary</h2>
 
                             <div className="space-y-4">
-                                <div className="cart-summary-row">
-                                    <span>Subtotal</span>
-                                    <span className="text-white">Rs${subtotal.toFixed(2)}</span>
-                                </div>
-                                <div className="cart-summary-row">
-                                    <span>Shipping</span>
-                                    <span className="text-green-400">Free</span>
-                                </div>
-                                <div className="cart-summary-row">
-                                    <span>Tax</span>
-                                    <span className="text-white">Rs${tax.toFixed(2)}</span>
-                                </div>
+                                    <div className="cart-summary-row">
+                                        <span>Subtotal</span>
+                                        <span className="text-white">{formatMoney(subtotal)}</span>
+                                    </div>
                                 <div className="cart-summary-row total">
                                     <span>Total</span>
-                                    <span>Rs${total.toFixed(2)}</span>
+                                    <span className="text-white">{formatMoney(total)}</span>
                                 </div>
+                                    {cartTotals.totalOverflowQuantity > 0 && (
+                                        <div className="cart-summary-row text-amber-400 text-sm">
+                                            <span>{cartTotals.totalOverflowQuantity} unit(s) exceed the per-item limit and await resolution.</span>
+                                        </div>
+                                    )}
+                                {cartTotals.unresolvedLineCount > 0 && (
+                                    <div className="cart-summary-row text-amber-400 text-sm">
+                                        <span>{cartTotals.unresolvedLineCount} item(s) need price review and are not included in the total.</span>
+                                    </div>
+                                )}
                             </div>
 
-                            <button
-                                type="button"
-                                className="cart-checkout-btn"
-                                disabled
-                                aria-describedby="cart-page-checkout-note"
-                            >
-                                Proceed to Checkout
-                            </button>
-                            <p id="cart-page-checkout-note" className="cart-checkout-note">
-                                Checkout coming soon
-                            </p>
+                            {hasUnavailable ? (
+                                <>
+                                    <button
+                                        type="button"
+                                        className="cart-checkout-btn"
+                                        disabled
+                                        aria-describedby="cart-unavailable-note"
+                                    >
+                                        Proceed to Checkout
+                                    </button>
+                                    <p id="cart-unavailable-note" className="text-amber-400 text-sm mt-2" role="status">
+                                        {UNAVAILABLE_MANAGED_MESSAGE} Remove unavailable items to continue.
+                                    </p>
+                                </>
+                            ) : (
+                                <Link
+                                    to="/checkout"
+                                    className="cart-checkout-btn"
+                                >
+                                    Proceed to Checkout
+                                </Link>
+                            )}
                         </div>
                     </div>
 

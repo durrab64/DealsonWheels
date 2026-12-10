@@ -2,13 +2,18 @@ import React, { useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import SafeImage from './SafeImage';
 
 const SearchResults = ({ results, isOpen, onClose, searchQuery }) => {
     const navigate = useNavigate();
     const dropdownRef = useRef(null);
 
     const handleResultClick = (result) => {
-        navigate(`/category/${result.categoryType}/${result.childId}`);
+        if (result.isProduct && result.id) {
+            navigate(`/category/${result.categoryType}/${result.childId}/${result.id}`);
+        } else {
+            navigate(`/category/${result.categoryType}/${result.childId}`);
+        }
         onClose();
     };
 
@@ -132,9 +137,10 @@ const SearchResults = ({ results, isOpen, onClose, searchQuery }) => {
                                                 position: 'relative'
                                             }}
                                         >
-                                            <img
+                                            <SafeImage
                                                 src={result.image}
                                                 alt={result.name}
+                                                fallbackIconSize={20}
                                                 style={{
                                                     width: '100%',
                                                     height: '100%',
@@ -175,6 +181,16 @@ const SearchResults = ({ results, isOpen, onClose, searchQuery }) => {
                                             }}>
                                                 {result.categoryTitle} <span style={{ color: '#3f3f46' }}>•</span> {result.childName}
                                             </p>
+                                            {result.price != null && (
+                                                <p style={{
+                                                    color: '#ffffff',
+                                                    fontSize: '12px',
+                                                    fontWeight: 600,
+                                                    marginTop: '2px'
+                                                }}>
+                                                    Rs {Math.floor(result.price / 100)},{String(result.price % 100).padStart(2, '0')}
+                                                </p>
+                                            )}
                                         </div>
 
                                         {/* Arrow indicator */}

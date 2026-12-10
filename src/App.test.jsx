@@ -91,14 +91,66 @@ describe('not-found behavior', () => {
     await screen.findByText('Product not found')
   })
 
-  it('documents that parts product ids are currently ignored', async () => {
-    // Known defect: ProductPage does not validate productId and always shows
-    // the child category as placeholder product content. This characterizes
-    // current behavior; it is not a desired contract.
+  it('shows the product not-found state for an unknown product id', async () => {
+    // Unknown product ids resolve to a safe not-found state instead of a
+    // placeholder. This replaces the previous "any id is accepted" behavior.
     renderApp('/category/exterior/wheels/this-product-does-not-exist')
 
-    const headings = screen.getAllByRole('heading', { level: 1, name: 'Wheels & Rims' })
+    expect(screen.getAllByText('Product not found').length).toBeGreaterThan(0)
+    expect(screen.queryByText('$399.00')).toBeNull()
+  })
+
+  it('resolves a legacy alias to the same product as its canonical id', async () => {
+    renderApp('/category/exterior/wheels/wheels-product-0')
+
+    await screen.findByRole('heading', { level: 1, name: 'Forged Alloy Wheels 18"' })
+    expect(screen.getAllByText('Rs 299.99').length).toBeGreaterThan(0)
+  })
+})
+
+describe('CP5.1.2 compliance — no invented shipping or tax', () => {
+  it('product page does not advertise free shipping', async () => {
+    renderApp('/category/exterior/wheels/parts-wheels-forged-alloy-wheels-18')
+
+    const headings = await screen.findAllByText('Forged Alloy Wheels 18"')
     expect(headings.length).toBeGreaterThan(0)
-    screen.getByText('$399.00')
+    // All shipping-related text should be absent from the product page.
+    const shippingTexts = screen.queryAllByText(/free shipping|free standard shipping/i)
+    expect(shippingTexts.length).toBe(0)
+  })
+
+  it('cart page shows subtotal only, no shipping or tax rows', async () => {
+    renderApp('/cart')
+
+    const headings = await screen.findAllByText('Shopping Cart')
+    expect(headings.length).toBeGreaterThan(0)
+    // No "Free shipping" promise should exist
+    const freeShippingTexts = screen.queryAllByText(/free shipping/i)
+    expect(freeShippingTexts.length).toBe(0)
+    // No tax rows
+    const taxLabels = screen.queryAllByText(/^tax$/i)
+    expect(taxLabels.length).toBe(0)
+    // Subtotal and Total should both be present
+    const subtotalTexts = screen.queryAllByText(/subtotal/i)
+    expect(subtotalTexts.length).toBeGreaterThan(0)
+    const totalTexts = screen.queryAllByText(/total/i)
+    expect(totalTexts.length).toBeGreaterThan(0)
+  })
+
+  it('buy sell page uses canonical PKR formatting', async () => {
+    renderApp('/buy-sell')
+
+    const headings = await screen.findAllByText('Buy & Sell')
+    expect(headings.length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Rs 32,20,000').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/\$32,20,000/)).toBeNull()
+  })
+
+  it('trade page uses canonical PKR formatting', async () => {
+    renderApp('/trade/2')
+
+    const headings = await screen.findAllByText('Toyota Raize 2020')
+    expect(headings.length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Rs 63,84,000').length).toBeGreaterThan(0)
   })
 })

@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { ArrowRight, ShoppingBag, Star } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
+import { formatMoney } from '../data/money';
+import SafeImage from './SafeImage';
+import { UNAVAILABLE_MANAGED_MESSAGE } from '../data/cartAvailability';
 
 const container = {
     hidden: { opacity: 0 },
@@ -49,7 +52,7 @@ const CategoryGrid = ({ items, title, description, viewMode = 'grid', disableLin
                                 onAddToCart ? (
                                     <div className="category-card-link-enhanced cursor-default">
                                         <div className="category-card-image-wrapper-enhanced">
-                                            <img
+                                            <SafeImage
                                                 src={item.image}
                                                 alt={item.name}
                                                 referrerPolicy="no-referrer"
@@ -59,7 +62,7 @@ const CategoryGrid = ({ items, title, description, viewMode = 'grid', disableLin
                                             <div className="category-card-shine" />
                                             {item.price && (
                                                 <div className="absolute top-3 right-3 bg-black/80 backdrop-blur-md text-white px-3 py-1 rounded-full text-sm font-bold border border-white/10 z-20">
-                                                    {item.price}
+                                                    {formatMoney(item.price)}
                                                 </div>
                                             )}
                                         </div>
@@ -88,9 +91,9 @@ const CategoryGrid = ({ items, title, description, viewMode = 'grid', disableLin
                                                 <div className="flex items-center gap-3 mt-3">
                                                     <div className="flex flex-col">
                                                         {item.originalPrice && item.discount && (
-                                                            <span className="text-gray-500 text-sm" style={{ textDecoration: 'line-through', textDecorationColor: '#ef4444', textDecorationThickness: '2px' }}>{item.originalPrice}</span>
+                                                            <span className="text-gray-500 text-sm" style={{ textDecoration: 'line-through', textDecorationColor: '#ef4444', textDecorationThickness: '2px' }}>{formatMoney(item.originalPrice)}</span>
                                                         )}
-                                                        <span className="text-white font-bold text-xl">{item.price}</span>
+                                                        <span className="text-white font-bold text-xl">{formatMoney(item.price)}</span>
                                                     </div>
                                                     {item.discount && (
                                                         <div className="bg-green-500 text-white px-2 py-1 rounded-md text-xs font-bold">
@@ -108,32 +111,41 @@ const CategoryGrid = ({ items, title, description, viewMode = 'grid', disableLin
                                                     <ArrowRight size={16} className="arrow-icon flex-shrink-0" />
                                                     <span>View Details</span>
                                                 </Link>
-                                                <button
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        onAddToCart(item);
-                                                    }}
-                                                    className="product-add-cart-btn w-full rounded-lg font-semibold flex items-center justify-center gap-2"
-                                                    style={{
-                                                        backgroundColor: '#ffffff',
-                                                        color: '#000000',
-                                                        padding: '0.625rem 1rem', // 2.5 and 4 tailwind units
-                                                        border: '1px solid rgba(255, 255, 255, 0.1)',
-                                                        transition: 'all 0.2s'
-                                                    }}
-                                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#e5e5e5'}
-                                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#ffffff'}
-                                                >
-                                                    <ShoppingBag size={16} style={{ color: '#000000' }} />
-                                                    <span style={{ color: '#000000' }}>Add to Cart</span>
-                                                </button>
+                                                {item.managed ? (
+                                                    <div
+                                                        className="w-full rounded-lg text-center text-sm text-amber-400 border border-amber-400/30 bg-amber-400/10 px-4 py-2.5"
+                                                        role="status"
+                                                    >
+                                                        {UNAVAILABLE_MANAGED_MESSAGE}
+                                                    </div>
+                                                ) : (
+                                                    <button
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            onAddToCart(item);
+                                                        }}
+                                                        className="product-add-cart-btn w-full rounded-lg font-semibold flex items-center justify-center gap-2"
+                                                        style={{
+                                                            backgroundColor: '#ffffff',
+                                                            color: '#000000',
+                                                            padding: '0.625rem 1rem', // 2.5 and 4 tailwind units
+                                                            border: '1px solid rgba(255, 255, 255, 0.1)',
+                                                            transition: 'all 0.2s'
+                                                        }}
+                                                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#e5e5e5'}
+                                                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#ffffff'}
+                                                    >
+                                                        <ShoppingBag size={16} style={{ color: '#000000' }} />
+                                                        <span style={{ color: '#000000' }}>Add to Cart</span>
+                                                    </button>
+                                                )}
                                             </div>
                                         </div>
                                     </div>
                                 ) : (
                                     <Link to={`${item.id}`} className="category-card-link-enhanced">
                                         <div className="category-card-image-wrapper-enhanced">
-                                            <img
+                                            <SafeImage
                                                 src={item.image}
                                                 alt={item.name}
                                                 referrerPolicy="no-referrer"
@@ -171,7 +183,7 @@ const CategoryGrid = ({ items, title, description, viewMode = 'grid', disableLin
                                 >
                                     {/* Image Section - Fixed Size Match */}
                                     <div className="relative overflow-hidden bg-zinc-900 w-full sm:w-[420px] h-[220px] sm:h-[280px] shrink-0">
-                                        <img
+                                        <SafeImage
                                             src={item.image}
                                             alt={item.name}
                                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
@@ -195,10 +207,10 @@ const CategoryGrid = ({ items, title, description, viewMode = 'grid', disableLin
                                         {/* Price */}
                                         {item.price && (
                                             <div className="flex items-baseline gap-3 mb-2">
-                                                <h3 className="text-3xl font-bold text-white">{item.price}</h3>
+                                                <h3 className="text-3xl font-bold text-white">{formatMoney(item.price)}</h3>
                                                 {item.originalPrice && (
                                                     <span className="text-gray-500 text-lg line-through decoration-red-500 decoration-2">
-                                                        {item.originalPrice}
+                                                        {formatMoney(item.originalPrice)}
                                                     </span>
                                                 )}
                                             </div>

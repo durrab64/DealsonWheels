@@ -7,6 +7,12 @@ import CategoryPage from './pages/CategoryPage';
 import ChildCategoryPage from './pages/ChildCategoryPage';
 import ProductPage from './pages/ProductPage';
 import CartPage from './pages/CartPage';
+import CheckoutPage from './pages/CheckoutPage';
+import OrderHistoryPage from './pages/OrderHistoryPage';
+import OrderDetailPage from './pages/OrderDetailPage';
+import AdminOrdersPage from './pages/AdminOrdersPage';
+import AdminOrderDetailPage from './pages/AdminOrderDetailPage';
+import AdminCatalogPage from './pages/AdminCatalogPage';
 import BuySellPage from './pages/BuySellPage';
 import BuySellProductPage from './pages/BuySellProductPage';
 import TradePage from './pages/TradePage';
@@ -19,9 +25,13 @@ import { AuthProvider } from './context/AuthContext';
 import CartDrawer from './components/CartDrawer';
 import CartToast from './components/CartToast';
 import AuthModal from './components/AuthModal';
+import GuestCartMigrationPrompt from './components/GuestCartMigrationPrompt';
+import { initAppCheck } from './firebase/appCheck';
 
 function App() {
   const location = useLocation();
+  // Initialize App Check if configured (no-op in emulator/dev mode)
+  initAppCheck();
 
   return (
     <AuthProvider>
@@ -33,6 +43,12 @@ function App() {
               {/* Demo route is a development aid only; unknown in production. */}
               {import.meta.env.DEV && <Route path="/demo" element={<TransitionDemo />} />}
               <Route path="/cart" element={<CartPage />} />
+              <Route path="/checkout" element={<CheckoutPage />} />
+              <Route path="/orders" element={<OrderHistoryPage />} />
+              <Route path="/orders/:orderId" element={<OrderDetailPage />} />
+              <Route path="/admin/orders" element={<AdminOrdersPage />} />
+              <Route path="/admin/orders/:orderId" element={<AdminOrderDetailPage />} />
+              <Route path="/admin/catalog" element={<AdminCatalogPage />} />
               <Route path="/buy-sell" element={<BuySellPage />} />
               <Route path="/sell-car" element={<SellCarPage />} />
               <Route path="/category/cars/used/:id" element={<BuySellProductPage />} />
@@ -49,6 +65,7 @@ function App() {
           <CartDrawer />
           <CartToast />
           <AuthModal />
+          <GuestCartMigrationPrompt />
         </Layout>
       </CartProvider>
     </AuthProvider>

@@ -1,16 +1,16 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Search, ChevronDown, ShoppingBag, User, LogOut, Menu, X } from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { getCategoryEntries } from '../data/catalogRepository';
+import { searchProducts } from '../data/productSearch';
+import { useManagedProducts } from '../hooks/useManagedProducts';
 import SearchResults from './SearchResults';
 
 const Navbar = () => {
   const [activeDropdown, setActiveDropdown] = useState(null);
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
   const [searchValue, setSearchValue] = useState(searchParams.get('q') || '');
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [searchResults, setSearchResults] = useState([]);
@@ -23,6 +23,8 @@ const Navbar = () => {
 
   const { cartCount, isCartOpen, toggleCart } = useCart();
   const { user, openLogin, logout, isAuthModalOpen } = useAuth();
+  // Admin-managed Firestore products (CP12), cached across consumers.
+  const { managedProducts } = useManagedProducts();
 
   const closeMobileMenu = useCallback(() => {
     setIsMobileMenuOpen(false);
@@ -133,27 +135,12 @@ const Navbar = () => {
   };
 
   const performSearch = (query) => {
-    const results = [];
-    const lowerQuery = query.toLowerCase();
-
-    getCategoryEntries().forEach(([categoryType, category]) => {
-      category.items.forEach((item) => {
-        if (
-          item.name.toLowerCase().includes(lowerQuery) ||
-          item.description.toLowerCase().includes(lowerQuery)
-        ) {
-          results.push({
-            ...item,
-            categoryType,
-            categoryTitle: category.title,
-            childId: item.id,
-            childName: item.name
-          });
-        }
-      });
-    });
-
-    setSearchResults(results);
+    const trimmed = (query || '').trim();
+    if (!trimmed) {
+      setSearchResults([]);
+      return;
+    }
+    setSearchResults(searchProducts(trimmed, { managedProducts }));
   };
 
   // Close search results when clicking outside
@@ -333,6 +320,15 @@ const Navbar = () => {
                 )}
               </AnimatePresence>
             </div>
+
+            {/* Orders Link */}
+            <Link
+              to="/orders"
+              className="btn btn-outline"
+              aria-label="My Orders"
+            >
+              <span>Orders</span>
+            </Link>
 
             {/* Cart Button */}
             <button
@@ -528,6 +524,22 @@ const Navbar = () => {
                         {cartCount}
                       </span>
                     )}
+                  </Link>
+
+                  <Link
+                    to="/orders"
+                    className="btn btn-outline w-full mt-2"
+                    onClick={closeMobileMenu}
+                  >
+                    <span>My Orders</span>
+                  </Link>
+
+                  <Link
+                    to="/admin/orders"
+                    className="btn btn-outline w-full mt-2"
+                    onClick={closeMobileMenu}
+                  >
+                    <span>Admin Orders</span>
                   </Link>
                 </div>
               </div>

@@ -8,6 +8,8 @@ import {
     getGeneratedProducts
 } from '../data/catalogRepository';
 import { useCart } from '../context/CartContext';
+import { useManagedProducts } from '../hooks/useManagedProducts';
+import { toCustomerSummary } from '../data/providers/catalog/managedProvider';
 
 // Generated product data and images live in the catalog repository.
 
@@ -18,11 +20,19 @@ const ChildCategoryPage = () => {
 
     const { addToCart } = useCart();
 
-    // Generated demo products are produced by the catalog repository.
-    const productItems = useMemo(
-        () => getGeneratedProducts(type, childId),
-        [type, childId]
-    );
+    // Admin-managed Firestore products (CP12). Static products always win on
+    // ID collision, and a Firestore failure never hides the static catalog.
+    const { managedProducts, managedError } = useManagedProducts();
+
+    // Static products from the catalog repository, plus managed products that
+    // belong to this category/child and are normalized to the summary shape.
+    const productItems = useMemo(() => {
+        const staticItems = getGeneratedProducts(type, childId);
+        const managedItems = managedProducts
+            .filter((p) => p.categoryId === type && p.childId === childId)
+            .map((p) => toCustomerSummary(p, childItem));
+        return [...staticItems, ...managedItems];
+    }, [type, childId, managedProducts, childItem]);
 
     const [viewMode, setViewMode] = useState('grid');
     const [sortOption, setSortOption] = useState('featured');
@@ -35,6 +45,10 @@ const ChildCategoryPage = () => {
             sorted.sort((a, b) => a.name.localeCompare(b.name));
         } else if (sortOption === 'name-desc') {
             sorted.sort((a, b) => b.name.localeCompare(a.name));
+        } else if (sortOption === 'price-asc') {
+            sorted.sort((a, b) => (a.price?.amountMinor ?? 0) - (b.price?.amountMinor ?? 0));
+        } else if (sortOption === 'price-desc') {
+            sorted.sort((a, b) => (b.price?.amountMinor ?? 0) - (a.price?.amountMinor ?? 0));
         }
         return sorted;
     }, [productItems, sortOption]);
@@ -47,7 +61,9 @@ const ChildCategoryPage = () => {
     const sortOptions = [
         { id: 'featured', label: 'Featured' },
         { id: 'name-asc', label: 'Name (A-Z)' },
-        { id: 'name-desc', label: 'Name (Z-A)' }
+        { id: 'name-desc', label: 'Name (Z-A)' },
+        { id: 'price-asc', label: 'Price: Low to High' },
+        { id: 'price-desc', label: 'Price: High to Low' }
     ];
 
     // Get hero image
@@ -139,6 +155,11 @@ const ChildCategoryPage = () => {
             {/* Main Content */}
             < div className="category-content" >
                 <div className="container">
+                    {managedError && (
+                        <p className="text-amber-400 text-sm mb-4" role="status">
+                            Some products could not be loaded. Showing the standard catalog.
+                        </p>
+                    )}
                     <CategoryGrid
                         items={sortedItems}
                         title=""
