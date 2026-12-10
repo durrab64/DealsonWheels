@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { X, Minus, Plus, Trash2, ShoppingBag } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCart } from '../context/CartContext';
+import { formatMoney } from '../data/money';
 import useDialogA11y from '../hooks/useDialogA11y';
 import GuestCartRecovery from './GuestCartRecovery';
 
@@ -13,7 +14,9 @@ const CartDrawer = () => {
         cartItems,
         removeFromCart,
         updateQuantity,
-        cartTotal
+        cartTotals,
+        cartHydrated,
+        isHydrating,
     } = useCart();
 
     const closeButtonRef = useRef(null);
@@ -74,7 +77,13 @@ const CartDrawer = () => {
 
                         {/* Cart Items */}
                         <div className="cart-drawer-body flex-1 overflow-y-auto p-6 space-y-6">
-                            {cartItems.length === 0 ? (
+                            {!cartHydrated && isHydrating ? (
+                                <div className="cart-drawer-empty h-full flex flex-col items-center justify-center text-center space-y-4 text-gray-400">
+                                    <ShoppingBag size={64} className="opacity-20 animate-pulse" aria-hidden="true" />
+                                    <p className="text-lg">Loading your cart...</p>
+                                    <p className="text-gray-400 text-sm mb-6">Please wait while we load your items.</p>
+                                </div>
+                            ) : cartItems.length === 0 ? (
                                 <div className="cart-drawer-empty h-full flex flex-col items-center justify-center text-center space-y-4 text-gray-400">
                                     <ShoppingBag size={64} className="opacity-20" aria-hidden="true" />
                                     <p className="text-lg">Your cart is empty</p>
@@ -100,7 +109,7 @@ const CartDrawer = () => {
                                         <div className="flex-1 flex flex-col justify-between">
                                             <div>
                                                 <h3 className="text-white font-medium line-clamp-1">{item.name}</h3>
-                                                <p className="text-gray-400 text-sm">{item.price}</p>
+                                                <p className="text-gray-400 text-sm">{item.priceStatus === 'resolved' && item.unitPrice ? formatMoney(item.unitPrice) : item.legacyPrice || item.price || '--'}</p>
                                             </div>
                                             <div className="cart-drawer-item-actions flex items-center justify-between mt-2">
                                                 <div className="flex items-center gap-3 bg-black/50 rounded-lg p-1 border border-white/10">
@@ -112,7 +121,7 @@ const CartDrawer = () => {
                                                     >
                                                         <Minus size={14} aria-hidden="true" />
                                                     </button>
-                                                    <span className="text-white text-sm w-4 text-center">{item.quantity}</span>
+                                                    <span className="text-white text-sm w-4 text-center">{item.quantity}{item.overflowQuantity > 0 ? `+${item.overflowQuantity} awaiting` : ''}</span>
                                                     <button
                                                         type="button"
                                                         onClick={() => updateQuantity(item.id, item.quantity + 1)}
@@ -142,16 +151,17 @@ const CartDrawer = () => {
                             <div className="cart-drawer-footer p-6 border-t border-white/10 bg-zinc-900/50 backdrop-blur-md space-y-4">
                                 <div className="flex items-center justify-between text-gray-400">
                                     <span>Subtotal</span>
-                                    <span className="text-white font-medium">Rs${cartTotal.toLocaleString()}</span>
-                                </div>
-                                <div className="flex items-center justify-between text-gray-400">
-                                    <span>Shipping</span>
-                                    <span className="text-green-400">Free</span>
+                                    <span className="text-white font-medium">{formatMoney(cartTotals.subtotal)}</span>
                                 </div>
                                 <div className="cart-drawer-total-row pt-4 border-t border-white/10 flex items-center justify-between">
                                     <span className="text-lg font-bold text-white">Total</span>
-                                    <span className="text-2xl font-bold text-white">Rs${cartTotal.toLocaleString()}</span>
+                                    <span className="text-2xl font-bold text-white">{formatMoney(cartTotals.total)}</span>
                                 </div>
+                                {cartTotals.totalOverflowQuantity > 0 && (
+                                    <div className="cart-summary-row text-amber-400 text-sm">
+                                        <span>{cartTotals.totalOverflowQuantity} unit(s) exceed the per-item limit and await resolution.</span>
+                                    </div>
+                                )}
                                 <div>
                                     <button
                                         type="button"

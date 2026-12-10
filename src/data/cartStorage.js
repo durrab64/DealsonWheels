@@ -1,52 +1,29 @@
 /**
  * Cart persistence adapter.
  *
- * Owns the `cart` localStorage key through a provider selected in
- * `compose.js`. It deliberately does not own cart business rules (pricing,
- * totals, add/remove/update); those stay in `CartContext`.
+ * Owns the `cart` localStorage key (legacy v1, read-only) and the
+ * `cart:v2` key (canonical v2, new writes). The legacy `cart` key is never
+ * written, cleared, or truncated by this module.
  *
- * The persisted active cart shape is unchanged: an array of product objects,
- * each with a positive integer quantity.
+ * Guest cart handoff continues to use the separate `cart:handoff` key and is
+ * unchanged by CP5.1.
  *
- * Guest cart handoff
- * ------------------
- * Before an identity-changing authentication operation (anonymous sign-in,
- * email/password login, account linking) the guest cart is durably snapshotted
- * to a separate `cart:handoff` key.
- *
- * Handoff record schema (versioned):
- *
+ * Persisted active cart shape (v2):
  *   {
- *     schema: 'dealsonwheels.guest-cart-handoff',
- *     version: 1,
- *     state: 'pending' | 'bound',
- *     firebaseUid: string | null,
- *     identityType: 'anonymous' | 'customer' | null,
- *     items: Array<cart item>,
- *     source: 'guest',
- *     createdAt: number,
+ *     schema: 'dealsonwheels.cart',
+ *     version: 2,
+ *     currency: 'PKR',
+ *     items: [ { id, productId, source, name, ..., unitPrice: Money, priceStatus, quantity, ... } ],
  *     updatedAt: number
  *   }
  *
- * Identity rules:
- *   - A record written before Firebase has returned a UID is `pending`
- *     (firebaseUid: null). It is never automatically recoverable.
- *   - Once an anonymous Firebase UID exists the record is `bound` to that UID.
- *   - A bound record can never be rebound to a different Firebase UID. Login
- *     and signup therefore preserve a guest handoff under the identity that
- *     created it; ownership is never reassigned to an existing customer.
- *   - Recovery requires a non-empty current UID that matches the bound UID.
- *
- * Cleanup contract:
- *   `clearGuestHandoff()` refuses to run unless the caller passes the
- *   verified-migration guard token. It must only be used by the future cart
- *   migration checkpoint, after a guest-to-customer migration has completed
- *   and been verified. Authentication success, component mounts and recovery
- *   must never clear the handoff.
+ * Legacy v1 items are adapted in memory on read only. They are preserved as
+ * unresolved legacy entries when their price or product id cannot be resolved
+ * to PKR. No legacy price is silently converted to PKR.
  *
  * Provider contract:
- *   CART_STORAGE_KEY: 'cart'
- *   GUEST_HANDOFF_KEY: 'cart:handoff'
+ *   CART_STORAGE_KEY: 'cart'            (legacy, read-only)
+ *   V2_CART_STORAGE_KEY: 'cart:v2'      (canonical, new writes)
  *   loadCartItems(): Array<object>
  *   saveCartItems(items: Array<object>): boolean
  */
@@ -54,6 +31,8 @@
 import { cartProvider } from './compose.js';
 
 export const CART_STORAGE_KEY = cartProvider.CART_STORAGE_KEY;
+
+export const V2_CART_STORAGE_KEY = cartProvider.V2_CART_STORAGE_KEY;
 
 /**
  * Dedicated handoff key for guest cart recovery before identity changes.
@@ -75,10 +54,6 @@ export const HANDOFF_IDENTITY = Object.freeze({
     CUSTOMER: 'customer',
 });
 
-/**
- * Guard token required by `clearGuestHandoff()`. Only the future verified
- * cart-migration checkpoint may pass this value.
- */
 export const HANDOFF_CLEAR_GUARD = 'verified-cart-migration-completed';
 
 export const HANDOFF_STATUS = Object.freeze({
@@ -101,107 +76,66 @@ const isValidItem = (item) =>
 const isValidItemList = (items) =>
     Array.isArray(items) && items.every(isValidItem);
 
-/**
- * Validate a handoff record. Unsupported versions, unknown states, malformed
- * item lists and inconsistent identity fields are rejected.
- *
- * @param {unknown} value
- * @returns {boolean}
- */
-export const isValidGuestHandoff = (value) => {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) {
-        return false;
-    }
-    if (value.schema !== GUEST_HANDOFF_SCHEMA) return false;
-    if (value.version !== GUEST_HANDOFF_VERSION) return false;
-    if (value.source !== 'guest') return false;
-    if (!isValidItemList(value.items)) return false;
-    if (typeof value.createdAt !== 'number' || !Number.isFinite(value.createdAt)) {
-        return false;
-    }
-    if (typeof value.updatedAt !== 'number' || !Number.isFinite(value.updatedAt)) {
-        return false;
-    }
-
-    if (value.state === HANDOFF_STATE.PENDING) {
-        return value.firebaseUid === null && value.identityType === null;
-    }
-
-    if (value.state === HANDOFF_STATE.BOUND) {
-        if (!isNonEmptyString(value.firebaseUid)) return false;
-        return (
-            value.identityType === HANDOFF_IDENTITY.ANONYMOUS ||
-            value.identityType === HANDOFF_IDENTITY.CUSTOMER
-        );
-    }
-
-    return false;
-};
-
-/**
- * Read the raw handoff record without mutating it.
- *
- * @returns {{ status: string, record: object | null, storageFailed: boolean }}
- */
-const readGuestHandoff = () => {
-    let raw;
-    try {
-        raw = localStorage.getItem(GUEST_HANDOFF_KEY);
-    } catch {
-        return { status: HANDOFF_STATUS.INVALID, record: null, storageFailed: true };
-    }
-
-    if (raw === null || raw === undefined || raw === '') {
-        return { status: HANDOFF_STATUS.NONE, record: null, storageFailed: false };
-    }
-
-    let parsed;
-    try {
-        parsed = JSON.parse(raw);
-    } catch {
-        return { status: HANDOFF_STATUS.INVALID, record: null, storageFailed: false };
-    }
-
-    if (!isValidGuestHandoff(parsed)) {
-        return { status: HANDOFF_STATUS.INVALID, record: null, storageFailed: false };
-    }
-
-    return { status: parsed.state, record: parsed, storageFailed: false };
-};
-
-const writeGuestHandoff = (record) => {
-    try {
-        localStorage.setItem(GUEST_HANDOFF_KEY, JSON.stringify(record));
-        return true;
-    } catch {
-        // Never remove or truncate the existing record on a failed write: it is
-        // the only durable copy of the guest cart.
-        return false;
-    }
-};
+;
 
 /**
  * Read and normalize the persisted active cart.
  *
- * @returns {Array<object>}
+ * The canonical `cart:v2` key is authoritative when present. Otherwise the
+ * legacy `cart` key is read and each item is adapted in memory. The legacy
+ * `cart` key is never written during a load.
+ *
+ * Async: returns a promise that resolves to the items array.
+ *
+ * @returns {Promise<Array<object>>}
  */
-export const loadCartItems = () => {
+export const loadCartItems = async () => {
     try {
-        return cartProvider.loadCartItems();
+        // Delegate to the provider so the composition layer remains the
+        // single selection point for backing implementations.
+        return await cartProvider.loadCartItems();
     } catch {
         return [];
     }
 };
 
 /**
- * Persist the active cart.
+ * Read the cart metadata document for the current UID, including the current
+ * revision. Delegates to the cart provider. Returns null when no cart
+ * metadata exists or the provider does not support it.
+ *
+ * @param {string} uid
+ * @returns {Promise<object|null>}
+ */
+export const getCartMetadata = async (uid) => {
+    try {
+        if (typeof cartProvider.getCartMetadata === 'function') {
+            return await cartProvider.getCartMetadata(uid);
+        }
+        return null;
+    } catch {
+        return null;
+    }
+};
+
+/**
+ * Persist the active cart to the canonical `cart:v2` key only.
+ *
+ * Delegates to the cart provider. The legacy `cart` key and the
+ * `cart:handoff` key are never written here.
+ *
+ * Async: returns a promise that resolves to a boolean.
  *
  * @param {Array<object>} items
- * @returns {boolean} true when the write succeeded, false when it failed.
+ * @param {{ expectedRevision?: number }} [options]
+ * @returns {Promise<boolean>} true when the write succeeded, false when it failed.
  */
-export const saveCartItems = (items) => {
+export const saveCartItems = async (items, options) => {
     try {
-        return cartProvider.saveCartItems(items);
+        if (options) {
+            return await cartProvider.saveCartItems(items, options);
+        }
+        return await cartProvider.saveCartItems(items);
     } catch {
         return false;
     }
@@ -432,6 +366,78 @@ export const clearGuestHandoff = (guard) => {
         localStorage.removeItem(GUEST_HANDOFF_KEY);
         return true;
     } catch {
+        return false;
+    }
+};
+
+export const isValidGuestHandoff = (value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        return false;
+    }
+    if (value.schema !== GUEST_HANDOFF_SCHEMA) return false;
+    if (value.version !== GUEST_HANDOFF_VERSION) return false;
+    if (value.source !== 'guest') return false;
+    if (!isValidItemList(value.items)) return false;
+    if (typeof value.createdAt !== 'number' || !Number.isFinite(value.createdAt)) {
+        return false;
+    }
+    if (typeof value.updatedAt !== 'number' || !Number.isFinite(value.updatedAt)) {
+        return false;
+    }
+
+    if (value.state === HANDOFF_STATE.PENDING) {
+        return value.firebaseUid === null && value.identityType === null;
+    }
+
+    if (value.state === HANDOFF_STATE.BOUND) {
+        if (!isNonEmptyString(value.firebaseUid)) return false;
+        return (
+            value.identityType === HANDOFF_IDENTITY.ANONYMOUS ||
+            value.identityType === HANDOFF_IDENTITY.CUSTOMER
+        );
+    }
+
+    return false;
+};
+
+/**
+ * Read the raw handoff record without mutating it.
+ *
+ * @returns {{ status: string, record: object | null, storageFailed: boolean }}
+ */
+const readGuestHandoff = () => {
+    let raw;
+    try {
+        raw = localStorage.getItem(GUEST_HANDOFF_KEY);
+    } catch {
+        return { status: HANDOFF_STATUS.INVALID, record: null, storageFailed: true };
+    }
+
+    if (raw === null || raw === undefined || raw === '') {
+        return { status: HANDOFF_STATUS.NONE, record: null, storageFailed: false };
+    }
+
+    let parsed;
+    try {
+        parsed = JSON.parse(raw);
+    } catch {
+        return { status: HANDOFF_STATUS.INVALID, record: null, storageFailed: false };
+    }
+
+    if (!isValidGuestHandoff(parsed)) {
+        return { status: HANDOFF_STATUS.INVALID, record: null, storageFailed: false };
+    }
+
+    return { status: parsed.state, record: parsed, storageFailed: false };
+};
+
+const writeGuestHandoff = (record) => {
+    try {
+        localStorage.setItem(GUEST_HANDOFF_KEY, JSON.stringify(record));
+        return true;
+    } catch {
+        // Never remove or truncate the existing record on a failed write: it is
+        // the only durable copy of the guest cart.
         return false;
     }
 };
