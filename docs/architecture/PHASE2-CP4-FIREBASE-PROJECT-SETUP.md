@@ -6,6 +6,8 @@
 **Date:** 2026-11-08  
 **Change class:** Documentation only. No Firebase project created, no Firebase SDK installed, no environment files modified, no application source changed, no deployment.
 
+> **Status update — 2026-11-10 (CP4 readiness verification):** This document is retained as the original 2026-11-08 preparation checklist. Statements below that the Firebase project has not been created, that the SDK is not installed, that no environment files exist, or that no source code has changed are historical and no longer describe the repository. The owner confirms that the Firebase project, Anonymous and Email/Password providers, and a Firebase Web App exist; the Firebase SDK is installed; and `.env.local` exists and is Git-ignored. However, the six local Firebase values are currently placeholder-like and internally inconsistent, so the application has not been authenticated against the real project. See `PHASE2-CP4-FIREBASE-READINESS-REPORT.md` for the current verified status and required owner actions.
+
 **Source inspected:**
 - `docs/architecture/PHASE2-FIREBASE-READINESS.md` (CP1 architecture audit)
 - `docs/architecture/PHASE2-CP2-ADAPTER-ARCHITECTURE.md` (CP2 adapter architecture)
