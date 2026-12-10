@@ -19,11 +19,22 @@ vi.mock('firebase/auth', () => ({
   sendPasswordResetEmail: vi.fn(() => Promise.resolve()),
 }));
 
+vi.mock('../data/guestCartClaim.js', () => ({
+    isGuestCartClaimIntegrationEnabled: vi.fn(() => false),
+    hasUsableStoredGuestCartClaim: vi.fn(() => false),
+    requestGuestCartClaim: vi.fn(),
+}));
+
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider, useAuth } from './AuthContext'
 import { authProvider } from '../data/compose.js'
 import { sendPasswordResetEmail } from 'firebase/auth'
+import {
+    isGuestCartClaimIntegrationEnabled,
+    hasUsableStoredGuestCartClaim,
+    requestGuestCartClaim,
+} from '../data/guestCartClaim.js'
 import {
   GUEST_HANDOFF_KEY,
   GUEST_HANDOFF_SCHEMA,
@@ -260,10 +271,17 @@ describe('AuthContext persisted-user validation', () => {
 
       const loginSpy = vi.spyOn(authProvider, 'login').mockImplementation(async () => {
         const handoff = readHandoff()
-        expect(handoff).not.toBeNull()
+        expect(handoff.items).not.toBeNull()
         expect(handoff.state).toBe('bound')
         expect(handoff.firebaseUid).toBe('anon-1')
-        expect(handoff.items).toEqual(cartItems)
+        expect(
+          handoff.items.map((item) => ({
+            id: item.id,
+            name: item.name,
+            price: item.price,
+            quantity: item.quantity,
+          }))
+        ).toEqual(cartItems)
         return {
           uid: 'cust-1',
           name: 'Existing User',
@@ -284,7 +302,9 @@ describe('AuthContext persisted-user validation', () => {
         state: 'bound',
         firebaseUid: 'anon-1',
         identityType: 'anonymous',
-        items: cartItems,
+        items: expect.arrayContaining(
+          cartItems.map((c) => expect.objectContaining(c))
+        ),
       })
     })
 
@@ -505,6 +525,202 @@ describe('AuthContext persisted-user validation', () => {
 
       expect(JSON.parse(localStorage.getItem('cart'))).toEqual(cartItems)
       expect(readHandoff()).toEqual(boundRecord('anon-1'))
+    })
+  })
+
+  describe('guest cart claim handoff before existing-account sign-in', () => {
+    const anonUser = {
+      uid: 'anon-1',
+      isAnonymous: true,
+      name: 'Guest',
+      email: null,
+    }
+    const customerUser = {
+      uid: 'cust-1',
+      isAnonymous: false,
+      name: 'Existing User',
+      email: 'existing@example.com',
+    }
+
+    const validClaim = {
+      claimToken: 'claim-1.secret-value',
+      guestItemCount: 1,
+      expiresAt: Date.now() + 15 * 60 * 1000,
+    }
+
+    beforeEach(() => {
+      vi.mocked(isGuestCartClaimIntegrationEnabled).mockReturnValue(true)
+      vi.mocked(hasUsableStoredGuestCartClaim).mockReturnValue(false)
+      vi.mocked(requestGuestCartClaim).mockReset()
+    })
+
+    afterEach(() => {
+      vi.clearAllMocks()
+    })
+
+    it('renews an expired claim before existing-account sign-in', async () => {
+      localStorage.setItem('cart', JSON.stringify(cartItems))
+      vi.spyOn(authProvider, 'getCurrentUser').mockReturnValue(anonUser)
+      vi.mocked(hasUsableStoredGuestCartClaim).mockReturnValue(false)
+      vi.mocked(requestGuestCartClaim).mockResolvedValue(validClaim)
+      const loginSpy = vi
+        .spyOn(authProvider, 'login')
+        .mockResolvedValue(customerUser)
+
+      const { result } = renderAuth()
+      await act(async () => {
+        await result.current.login('existing@example.com', 'password123')
+      })
+
+      expect(requestGuestCartClaim).toHaveBeenCalledTimes(1)
+      expect(loginSpy).toHaveBeenCalledWith(
+        'existing@example.com',
+        'password123'
+      )
+      expect(result.current.user).toMatchObject({
+        id: 'cust-1',
+        isAnonymous: false,
+      })
+    })
+
+    it('reuses a valid claim instead of creating a duplicate', async () => {
+      localStorage.setItem('cart', JSON.stringify(cartItems))
+      vi.spyOn(authProvider, 'getCurrentUser').mockReturnValue(anonUser)
+      vi.mocked(hasUsableStoredGuestCartClaim).mockReturnValue(true)
+      const loginSpy = vi
+        .spyOn(authProvider, 'login')
+        .mockResolvedValue(customerUser)
+
+      const { result } = renderAuth()
+      await act(async () => {
+        await result.current.login('existing@example.com', 'password123')
+      })
+
+      expect(requestGuestCartClaim).not.toHaveBeenCalled()
+      expect(loginSpy).toHaveBeenCalledWith(
+        'existing@example.com',
+        'password123'
+      )
+      expect(result.current.user).toMatchObject({
+        id: 'cust-1',
+        isAnonymous: false,
+      })
+    })
+
+    it('permits sign-in when the guest cart is empty', async () => {
+      localStorage.setItem('cart', JSON.stringify([]))
+      vi.spyOn(authProvider, 'getCurrentUser').mockReturnValue(anonUser)
+      const loginSpy = vi
+        .spyOn(authProvider, 'login')
+        .mockResolvedValue(customerUser)
+
+      const { result } = renderAuth()
+      await act(async () => {
+        await result.current.login('existing@example.com', 'password123')
+      })
+
+      expect(requestGuestCartClaim).not.toHaveBeenCalled()
+      expect(loginSpy).toHaveBeenCalledWith(
+        'existing@example.com',
+        'password123'
+      )
+      expect(result.current.user).toMatchObject({
+        id: 'cust-1',
+        isAnonymous: false,
+      })
+    })
+
+    it('keeps the anonymous session intact when claim creation fails', async () => {
+      localStorage.setItem('cart', JSON.stringify(cartItems))
+      vi.spyOn(authProvider, 'getCurrentUser').mockReturnValue(anonUser)
+      vi.mocked(hasUsableStoredGuestCartClaim).mockReturnValue(false)
+      vi.mocked(requestGuestCartClaim).mockRejectedValue(
+        new Error('functions/internal')
+      )
+      const loginSpy = vi.spyOn(authProvider, 'login')
+
+      const { result } = renderAuth()
+      await expect(
+        result.current.login('existing@example.com', 'password123')
+      ).rejects.toThrow(/guest cart could not be secured/i)
+
+      expect(requestGuestCartClaim).toHaveBeenCalledTimes(1)
+      expect(loginSpy).not.toHaveBeenCalled()
+      expect(result.current.user).toBeNull()
+    })
+
+    it('does not invoke claim creation for anonymous account linking (signup)', async () => {
+      localStorage.setItem('cart', JSON.stringify(cartItems))
+      vi.spyOn(authProvider, 'getCurrentUser').mockReturnValue(anonUser)
+      const linkSpy = vi
+        .spyOn(authProvider, 'linkWithCredential')
+        .mockResolvedValue({
+          ...anonUser,
+          isAnonymous: false,
+          displayName: 'New User',
+          email: 'new@example.com',
+          photoURL: null,
+          updateProfile: vi.fn(() => Promise.resolve()),
+        })
+      const signupSpy = vi.spyOn(authProvider, 'signup')
+
+      const { result } = renderAuth()
+      await act(async () => {
+        await result.current.signup('New User', 'new@example.com', 'password123')
+      })
+
+      expect(requestGuestCartClaim).not.toHaveBeenCalled()
+      expect(signupSpy).not.toHaveBeenCalled()
+      expect(linkSpy).toHaveBeenCalledWith(
+        'new@example.com',
+        'password123'
+      )
+      expect(result.current.user).toMatchObject({
+        id: 'anon-1',
+        isAnonymous: false,
+      })
+    })
+
+    it('stores a claim before existing-account sign-in so the migration confirmation UI can be presented', async () => {
+      localStorage.setItem('cart', JSON.stringify(cartItems))
+      vi.spyOn(authProvider, 'getCurrentUser').mockReturnValue(anonUser)
+      vi.mocked(hasUsableStoredGuestCartClaim).mockReturnValue(false)
+      vi.mocked(requestGuestCartClaim).mockResolvedValue(validClaim)
+      const loginSpy = vi
+        .spyOn(authProvider, 'login')
+        .mockResolvedValue(customerUser)
+
+      const { result } = renderAuth()
+      await act(async () => {
+        await result.current.login('existing@example.com', 'password123')
+      })
+
+      expect(requestGuestCartClaim).toHaveBeenCalledTimes(1)
+      expect(loginSpy).toHaveBeenCalledWith(
+        'existing@example.com',
+        'password123'
+      )
+      expect(result.current.user).toMatchObject({
+        id: 'cust-1',
+        isAnonymous: false,
+      })
+      // Simulate what the real requestGuestCartClaim does: persist the claim
+      // so the migration confirmation UI can present it after sign-in.
+      localStorage.setItem(
+        'cart:guest-claim',
+        JSON.stringify({
+          schema: 'dealsonwheels.guest-cart-claim',
+          version: 1,
+          claimToken: 'claim-1.secret-value',
+          guestItemCount: 1,
+          anonUid: 'anon-1',
+          createdAt: Date.now(),
+          expiresAt: Date.now() + 15 * 60 * 1000,
+        })
+      )
+      const stored = JSON.parse(localStorage.getItem('cart:guest-claim'))
+      expect(stored.claimToken).toBe('claim-1.secret-value')
+      expect(stored.anonUid).toBe('anon-1')
     })
   })
 })

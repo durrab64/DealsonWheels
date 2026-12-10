@@ -8,8 +8,56 @@ import {
     HANDOFF_IDENTITY,
     HANDOFF_STATUS,
 } from '../data/cartStorage';
+import {
+    hasUsableStoredGuestCartClaim,
+    isGuestCartClaimIntegrationEnabled,
+    requestGuestCartClaim,
+} from '../data/guestCartClaim.js';
 
 const AuthContext = createContext();
+
+export const GUEST_CART_CLAIM_REQUIRED_MESSAGE =
+    'Your guest cart could not be secured for this sign-in. Check your connection and try again. Your cart is saved and you are still signed in as a guest.';
+
+/**
+ * Existing-account sign-in (`signInWithEmailAndPassword`) changes the active
+ * UID. Before that switch happens, make sure the anonymous guest cart has a
+ * live one-time migration claim, so the cart can be recovered by the customer
+ * afterwards.
+ *
+ * - Account *linking* (`linkWithCredential`) keeps the anonymous UID, so it
+ *   never needs a claim and is intentionally not routed through this guard.
+ * - An empty guest cart needs no claim; sign-in proceeds unchanged.
+ * - A still-valid stored claim is reused instead of creating a duplicate.
+ * - An expired/missing claim is replaced server-side while the anonymous
+ *   identity is still active.
+ * - If a non-empty cart cannot be secured, the anonymous session is kept and
+ *   a retryable error is thrown; the identity is never silently switched.
+ */
+const ensureGuestCartClaimBeforeIdentityChange = async () => {
+    if (!isGuestCartClaimIntegrationEnabled()) return;
+
+    const current = authProvider.getCurrentUser();
+    if (!current || current.isAnonymous !== true) return;
+
+    const items = await loadCartItems();
+    if (!Array.isArray(items) || items.length === 0) return;
+
+    if (hasUsableStoredGuestCartClaim(current.uid)) return;
+
+    try {
+        const claim = await requestGuestCartClaim(authProvider);
+        if (
+            !claim ||
+            typeof claim.claimToken !== 'string' ||
+            claim.claimToken.length === 0
+        ) {
+            throw new Error('guest-cart-claim-unavailable');
+        }
+    } catch {
+        throw new Error(GUEST_CART_CLAIM_REQUIRED_MESSAGE);
+    }
+};
 
 /**
  * Durably snapshot the guest cart before an identity-changing operation.
@@ -22,7 +70,7 @@ const AuthContext = createContext();
  * to an anonymous UID keeps that binding (it is never reassigned to the
  * customer who signs in).
  */
-const preserveGuestCartBeforeIdentityChange = () => {
+const preserveGuestCartBeforeIdentityChange = async () => {
     const current = authProvider.getCurrentUser();
 
     if (current && !current.isAnonymous) {
@@ -37,7 +85,7 @@ const preserveGuestCartBeforeIdentityChange = () => {
         return;
     }
 
-    const items = loadCartItems();
+    const items = await loadCartItems();
     if (items.length === 0) return;
 
     // Never overwrite a handoff already owned by a different (or as-yet
@@ -108,7 +156,13 @@ export const AuthProvider = ({ children }) => {
 
     const login = async (email, password) => {
         // Preserve the guest cart before Firebase changes identity.
-        preserveGuestCartBeforeIdentityChange();
+        await preserveGuestCartBeforeIdentityChange();
+
+        // Existing-account sign-in changes the active UID. Secure the guest
+        // cart with a claim while the anonymous identity is still active. If
+        // that fails, throw BEFORE calling Firebase so the anonymous session
+        // (and its persisted cart) is left intact.
+        await ensureGuestCartClaimBeforeIdentityChange();
 
         const user = await authProvider.login(email, password);
         setUser({
@@ -123,7 +177,7 @@ export const AuthProvider = ({ children }) => {
 
     const signup = async (name, email, password) => {
         // Preserve the guest cart before Firebase changes identity.
-        preserveGuestCartBeforeIdentityChange();
+        await preserveGuestCartBeforeIdentityChange();
 
         const current = authProvider.getCurrentUser();
         let user;

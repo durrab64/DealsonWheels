@@ -141,6 +141,43 @@
     font-size: 0.85rem;
 }
 
+.auth-forgot-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: -4px;
+}
+
+.auth-forgot-btn {
+    padding: 2px 0;
+    color: #d1d5db;
+    font-size: 13px;
+    font-weight: 500;
+    background: none;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: color 0.2s;
+}
+
+.auth-forgot-btn:hover {
+    color: #ffffff;
+    text-decoration: underline;
+}
+
+.auth-forgot-btn:focus-visible {
+    outline: 2px solid rgba(255, 255, 255, 0.5);
+    outline-offset: 3px;
+}
+
+.auth-success {
+    padding: 0.6rem 0.75rem;
+    border: 1px solid rgba(74, 222, 128, 0.35);
+    border-radius: 8px;
+    background-color: rgba(74, 222, 128, 0.1);
+    color: #86efac;
+    font-size: 0.85rem;
+}
+
 .auth-submit-btn {
     width: 100%;
     padding: 12px;
