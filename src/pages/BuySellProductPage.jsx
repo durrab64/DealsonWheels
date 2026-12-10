@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { ChevronRight, ShoppingCart, Star, Package, Truck, Shield, Check, Info, User, MapPin, Calendar, Gauge, Activity, ArrowLeftRight } from 'lucide-react';
 import { motion, useInView } from 'framer-motion';
 import { getVehicleById } from '../data/vehicleRepository';
+import { formatMoney } from '../data/money';
 
 const BuySellProductPage = () => {
     const { id } = useParams();
@@ -187,7 +188,7 @@ const BuySellProductPage = () => {
                                 {/* Price & Add to Cart - At Bottom */}
                                 <div style={{ marginTop: 'auto' }}>
                                     <div className="flex flex-wrap items-center gap-3 mb-6">
-                                        <div className="text-white" style={{ fontSize: '2rem', fontWeight: '800', letterSpacing: '-0.02em' }}>{product.price}</div>
+                                        <div className="text-white" style={{ fontSize: '2rem', fontWeight: '800', letterSpacing: '-0.02em' }}>{formatMoney({ currency: product.currency || 'PKR', amountMinor: product.priceMinor })}</div>
                                     </div>
 
                                     <Link

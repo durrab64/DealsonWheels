@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Car, User, ArrowRight, Calendar, Gauge, CheckCircle, Star, ChevronDown } from 'lucide-react';
 import './TradePage.css';
+import { formatMoney } from '../data/money';
 
 export default function TradePage() {
     const [formData, setFormData] = useState({
@@ -165,7 +166,7 @@ export default function TradePage() {
                         <div className="trading-for-header">
                             <div className="trading-label">Trading For</div>
                             <h2 className="car-title">Toyota Raize 2020</h2>
-                            <div className="price-badge">Rs 63,84,000</div>
+                            <div className="price-badge">{formatMoney({ currency: 'PKR', amountMinor: 638400000 })}</div>
                         </div>
 
                         <div className="car-image-container">

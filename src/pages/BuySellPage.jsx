@@ -4,6 +4,7 @@ import { List, Grid3x3, ChevronDown, MapPin, Heart, Check, Search } from 'lucide
 import { Link } from 'react-router-dom';
 
 import { getVehicleListings } from '../data/vehicleRepository';
+import { formatMoney } from '../data/money';
 
 const BuySellPage = () => {
     const [viewMode, setViewMode] = useState('grid');
@@ -32,29 +33,35 @@ const BuySellPage = () => {
     ];
 
 
-    // Helper to parse price string to number (Dollars)
-    const parsePrice = (priceStr) => {
-        return parseFloat(priceStr.replace(/[Rs,]/g, ''));
+    // Helper to convert a customer-entered major-unit rupee string to integer paisa.
+    // Transient UI input only; persisted money never uses floating point.
+    const inputToPaisa = (value) => {
+        if (!value || String(value).trim() === '') return null;
+        const number = Number(value);
+        if (!Number.isFinite(number) || number < 0) return null;
+        return Math.round(number * 100);
     };
 
     const filteredAndSortedInventory = React.useMemo(() => {
         let result = [...getVehicleListings()];
 
-        // Filter by Price Range
-        if (minPrice || maxPrice) {
+        // Filter by Price Range (compared in integer paisa).
+        const minPaisa = inputToPaisa(minPrice);
+        const maxPaisa = inputToPaisa(maxPrice);
+        if (minPaisa !== null || maxPaisa !== null) {
             result = result.filter(car => {
-                const price = parsePrice(car.price);
-                const min = minPrice ? parseFloat(minPrice) : 0;
-                const max = maxPrice ? parseFloat(maxPrice) : Infinity;
+                const price = Number(car.priceMinor);
+                const min = minPaisa !== null ? minPaisa : 0;
+                const max = maxPaisa !== null ? maxPaisa : Number.MAX_SAFE_INTEGER;
                 return price >= min && price <= max;
             });
         }
 
         // Sort
         if (sortBy === 'price-low') {
-            result.sort((a, b) => parsePrice(a.price) - parsePrice(b.price));
+            result.sort((a, b) => Number(a.priceMinor) - Number(b.priceMinor));
         } else if (sortBy === 'price-high') {
-            result.sort((a, b) => parsePrice(b.price) - parsePrice(a.price));
+            result.sort((a, b) => Number(b.priceMinor) - Number(a.priceMinor));
         }
         // Add other sort logic if needed (e.g., newest)
 
@@ -276,7 +283,7 @@ const BuySellPage = () => {
                                                 style={viewMode === 'list' ? { paddingLeft: 'calc(15% - 30px)' } : {padding:"20px"}}
                                             >
                                                 {/* Price */}
-                                                <h3 className={`${viewMode === 'list' ? 'text-3xl' : 'text-2xl '} font-bold text-white mb-2`}>{car.price}</h3>
+                                                <h3 className={`${viewMode === 'list' ? 'text-3xl' : 'text-2xl '} font-bold text-white mb-2`}>{formatMoney({ currency: car.currency || 'PKR', amountMinor: car.priceMinor })}</h3>
 
                                                 {/* Title */}
                                                 <h4 className={`${viewMode === 'list' ? 'text-xl' : 'text-lg '} font-normal text-gray-300 mb-3 line-clamp-1`}>{car.name}</h4>
