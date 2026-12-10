@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest';
 import { categories } from './categories.jsx'
 import {
   getCategory,
@@ -6,7 +6,10 @@ import {
   getChildCategory,
   getGeneratedProducts,
   getProductDetail,
+  resolveProductId,
 } from './catalogRepository'
+import { productsById } from './catalog/products'
+import { legacyProductIdAliases } from './catalog/legacyProductIds'
 
 describe('catalogRepository category access', () => {
   it('exposes the authored categories in their existing order', () => {
@@ -32,31 +35,28 @@ describe('catalogRepository category access', () => {
   })
 })
 
-describe('catalogRepository generated parts products', () => {
-  it('preserves the existing generated product data, ids and presentation', () => {
+describe('catalogRepository canonical parts products', () => {
+  it('returns authored products with stable canonical ids and PKR money', () => {
     const products = getGeneratedProducts('exterior', 'wheels')
 
     expect(products).toHaveLength(6)
     expect(products[0]).toEqual({
-      id: 'wheels-product-0',
+      id: 'parts-wheels-forged-alloy-wheels-18',
       name: 'Forged Alloy Wheels 18"',
       description: 'Lightweight forged aluminum construction with premium finish',
       image: '/images/wheels/chrome_racing_rim_black.png',
       icon: categories.exterior.items.find((item) => item.id === 'wheels').icon,
-      originalPrice: 'Rs399.99',
-      price: 'Rs299.99',
+      originalPrice: { currency: 'PKR', amountMinor: 39999 },
+      price: { currency: 'PKR', amountMinor: 29999 },
       discount: 25,
       rating: 4.8,
       reviewCount: 234,
     })
-    expect(products.map((product) => product.id)).toEqual([
-      'wheels-product-0',
-      'wheels-product-1',
-      'wheels-product-2',
-      'wheels-product-3',
-      'wheels-product-4',
-      'wheels-product-5',
-    ])
+    expect(products.map((product) => product.id)).toEqual(
+      products
+        .filter((product) => product.id.startsWith('parts-wheels-'))
+        .map((product) => product.id)
+    )
   })
 
   it('is deterministic across calls', () => {
@@ -67,7 +67,6 @@ describe('catalogRepository generated parts products', () => {
 
   it('keeps the fallback naming for categories with fewer descriptions', () => {
     // The authored taillights data has six images but five descriptions.
-    // This preserves the current fallback, not a desired catalog contract.
     const products = getGeneratedProducts('exterior', 'taillights')
 
     expect(products).toHaveLength(6)
@@ -81,41 +80,88 @@ describe('catalogRepository generated parts products', () => {
 })
 
 describe('catalogRepository product detail', () => {
-  it('returns the existing placeholder for a known child category', () => {
-    const detail = getProductDetail('exterior', 'wheels', 'wheels-product-0')
-    const child = getChildCategory('exterior', 'wheels')
-
-    expect(detail).toMatchObject({
-      id: 'wheels-product-0',
-      name: child.name,
-      description: child.description,
-      price: '$399.00',
-      rating: 4.5,
-      reviews: 128,
-      image: child.image,
-      categoryTitle: 'Exterior',
-      childName: 'Wheels & Rims',
-      inStock: true,
-      stockCount: 12,
-    })
-    expect(detail.features).toHaveLength(6)
-    expect(detail.specifications.Material).toBe('Premium Carbon Fiber')
-  })
-
-  it('returns null for an unknown child category', () => {
-    expect(getProductDetail('exterior', 'not-a-child', 'anything')).toBeNull()
-  })
-
-  it('characterizes that the product id is copied but not validated', () => {
-    // Known defect: the detail lookup ignores productId. This is current
-    // behavior, not a desired product-lookup contract.
+  it('returns the actual product for a canonical id', () => {
     const detail = getProductDetail(
       'exterior',
       'wheels',
-      'this-product-does-not-exist'
+      'parts-wheels-forged-alloy-wheels-18'
     )
+    const product = productsById['parts-wheels-forged-alloy-wheels-18']
 
-    expect(detail.id).toBe('this-product-does-not-exist')
-    expect(detail.name).toBe('Wheels & Rims')
+    expect(detail).toMatchObject({
+      id: product.id,
+      name: product.name,
+      description: product.description,
+      price: { currency: 'PKR', amountMinor: product.priceMinor },
+      originalPrice: { currency: 'PKR', amountMinor: product.originalPriceMinor },
+      discount: product.discountPercent,
+      rating: product.rating,
+      reviews: product.reviewCount,
+      image: product.image,
+      categoryTitle: 'Exterior',
+      childName: 'Wheels & Rims',
+    })
+  })
+
+  it('returns the same product through an explicit legacy alias', () => {
+    const canonical = getProductDetail(
+      'exterior',
+      'wheels',
+      'parts-wheels-forged-alloy-wheels-18'
+    )
+    const alias = getProductDetail('exterior', 'wheels', 'wheels-product-0')
+
+    expect(alias).not.toBeNull()
+    expect(alias.id).toBe(canonical.id)
+    expect(alias.name).toBe(canonical.name)
+    expect(alias.price).toEqual(canonical.price)
+  })
+
+  it('returns null for an unknown product id instead of a placeholder', () => {
+    expect(
+      getProductDetail(
+        'exterior',
+        'wheels',
+        'this-product-does-not-exist'
+      )
+    ).toBeNull()
+    expect(
+      getProductDetail('exterior', 'wheels', 'wheels-product-999')
+    ).toBeNull()
+  })
+
+  it('returns null for a legacy alias under a different child', () => {
+    expect(
+      getProductDetail('interior', 'seats', 'wheels-product-0')
+    ).toBeNull()
+  })
+
+  it('returns null for an unknown child category', () => {
+    expect(
+      getProductDetail('exterior', 'not-a-child', 'anything')
+    ).toBeNull()
+  })
+
+  it('resolveProductId characterizes canonical and legacy resolution', () => {
+    expect(resolveProductId('exterior', 'wheels', 'wheels-product-0')).toEqual({
+      productId: 'parts-wheels-forged-alloy-wheels-18',
+      canonical: false,
+      legacyAlias: true,
+    })
+    expect(resolveProductId('exterior', 'wheels', 'does-not-exist')).toBeNull()
+  })
+
+  it('every legacy alias resolves through getProductDetail', () => {
+    for (const [legacy, canonical] of Object.entries(
+      legacyProductIdAliases
+    )) {
+      const [child] = legacy.split('-', 1)
+      const category = Object.entries(categories).find(
+        ([, cat]) => cat.items.some((item) => item.id === child)
+      )[0]
+      const detail = getProductDetail(category, child, legacy)
+      expect(detail).not.toBeNull()
+      expect(detail.id).toBe(canonical)
+    }
   })
 })

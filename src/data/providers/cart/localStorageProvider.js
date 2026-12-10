@@ -1,56 +1,65 @@
 /**
  * LocalStorage cart persistence provider.
  *
- * Implements the cart persistence contract using the `cart` localStorage key
- * and JSON encoding. It deliberately does not own cart business rules
- * (pricing, totals, add/remove/update); those stay in `CartContext`.
+ * Implements the cart persistence contract for the canonical `cart:v2` key
+ * using JSON encoding. The legacy `cart` key remains available as a read-only
+ * migration source; this provider never writes to it.
  *
- * The persisted shape is unchanged: an array of product objects, each with a
- * positive integer quantity.
+ * The persisted v2 shape is a versioned wrapper object:
+ *   {
+ *     schema: 'dealsonwheels.cart',
+ *     version: 2,
+ *     currency: 'PKR',
+ *     items: Array<object>,
+ *     updatedAt: number
+ *   }
  *
  * Provider contract:
- *   CART_STORAGE_KEY: 'cart'
+ *   CART_STORAGE_KEY: 'cart'            (legacy, read-only)
+ *   V2_CART_STORAGE_KEY: 'cart:v2'      (canonical, new writes)
  *   loadCartItems(): Array<object>
  *   saveCartItems(items: Array<object>): boolean
  */
 
 export const CART_STORAGE_KEY = 'cart';
 
-const isValidCartItem = (item) =>
-    Boolean(item) &&
-    typeof item === 'object' &&
-    (typeof item.id === 'string' || typeof item.id === 'number') &&
-    typeof item.name === 'string';
+export const V2_CART_STORAGE_KEY = 'cart:v2';
 
-const normalizeCartItems = (value) => {
-    if (!Array.isArray(value)) return [];
-
-    return value
-        .filter(isValidCartItem)
-        .map(item => ({
-            ...item,
-            quantity:
-                typeof item.quantity === 'number' &&
-                Number.isFinite(item.quantity) &&
-                item.quantity > 0
-                    ? Math.floor(item.quantity)
-                    : 1
-        }));
+const normalizeQuantity = (quantity) => {
+    if (
+        typeof quantity === 'number' &&
+        Number.isFinite(quantity) &&
+        quantity > 0
+    ) {
+        return Math.floor(quantity);
+    }
+    return 1;
 };
 
+const isValidV2Cart = (value) =>
+    Boolean(value) &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    value.schema === 'dealsonwheels.cart' &&
+    value.version === 2 &&
+    Array.isArray(value.items);
+
 /**
- * Read and normalize the persisted cart.
+ * Read the canonical cart from `cart:v2`.
  *
- * Behavior matches the previous context logic: missing storage returns an
- * empty array; invalid JSON is logged and treated as an empty cart.
- *
- * @returns {Array<object>}
+ * Returns the items array when a valid v2 record is present, otherwise an
+ * empty array. The legacy `cart` key is not read here.
  */
 const loadCartItems = () => {
     try {
-        const savedCart = localStorage.getItem(CART_STORAGE_KEY);
+        const savedCart = localStorage.getItem(V2_CART_STORAGE_KEY);
         if (!savedCart) return [];
-        return normalizeCartItems(JSON.parse(savedCart));
+        const parsed = JSON.parse(savedCart);
+        if (!isValidV2Cart(parsed)) return [];
+        return parsed.items.map((item) => ({
+            ...item,
+            quantity: normalizeQuantity(item.quantity),
+        }));
     } catch (error) {
         console.error('Error reading cart from localStorage', error);
         return [];
@@ -58,14 +67,29 @@ const loadCartItems = () => {
 };
 
 /**
- * Persist the cart.
+ * Persist the cart to the canonical `cart:v2` key only.
+ *
+ * The legacy `cart` key is never written or truncated.
  *
  * @param {Array<object>} items
  * @returns {boolean} true when the write succeeded, false when it failed.
  */
 const saveCartItems = (items) => {
     try {
-        localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+        if (!Array.isArray(items)) return false;
+        localStorage.setItem(
+            V2_CART_STORAGE_KEY,
+            JSON.stringify({
+                schema: 'dealsonwheels.cart',
+                version: 2,
+                currency: 'PKR',
+                items: items.map((item) => ({
+                    ...item,
+                    quantity: normalizeQuantity(item.quantity),
+                })),
+                updatedAt: Date.now(),
+            })
+        );
         return true;
     } catch (error) {
         console.error('Error saving cart to localStorage', error);
@@ -75,6 +99,7 @@ const saveCartItems = (items) => {
 
 export const cartProvider = {
     CART_STORAGE_KEY,
+    V2_CART_STORAGE_KEY,
     loadCartItems,
     saveCartItems,
 };

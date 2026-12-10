@@ -9,6 +9,7 @@
  * Provider contract:
  *   getVehicleListings(): Array<object>
  *   getVehicleById(id: string): object | undefined
+ *   getVehicleListing(id: string): object | undefined
  */
 
 import { tradeInventory } from '../../cars.jsx';
@@ -36,7 +37,31 @@ const getVehicleListings = () => tradeInventory;
 const getVehicleById = (id) =>
     tradeInventory.find(item => String(item.id) === id);
 
+/**
+ * Return a listing with its price normalized to a PKR money object.
+ *
+ * The returned object is a copy; the authored listing and its `price`
+ * display string are unchanged. `price` is replaced with
+ * `{ currency: 'PKR', amountMinor }`.
+ *
+ * @param {string} id
+ * @returns {object | undefined}
+ */
+const getVehicleListing = (id) => {
+    const listing = tradeInventory.find(item => String(item.id) === id);
+    if (!listing) return undefined;
+
+    return {
+        ...listing,
+        price: {
+            currency: listing.currency || 'PKR',
+            amountMinor: listing.priceMinor,
+        },
+    };
+};
+
 export const vehicleProvider = {
     getVehicleListings,
     getVehicleById,
+    getVehicleListing,
 };

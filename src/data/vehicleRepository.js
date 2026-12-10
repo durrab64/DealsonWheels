@@ -32,3 +32,15 @@ export const getVehicleListings = () => vehicleProvider.getVehicleListings();
  * @returns {object | undefined}
  */
 export const getVehicleById = (id) => vehicleProvider.getVehicleById(id);
+
+/**
+ * Return a listing with its price normalized to a PKR money object.
+ *
+ * The returned object is a copy; the authored listing and its `price`
+ * display string are unchanged. `price` is replaced with
+ * `{ currency: 'PKR', amountMinor }`.
+ *
+ * @param {string} id
+ * @returns {object | undefined}
+ */
+export const getVehicleListing = (id) => vehicleProvider.getVehicleListing(id);

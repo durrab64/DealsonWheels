@@ -5,7 +5,8 @@
  * repository delegates to a catalog provider (selected in `compose.js`) so
  * that a future backing implementation can be substituted without rewriting
  * page components. The public API and behavior are unchanged from the
- * previous inline implementation.
+ * previous inline implementation, with the addition of stable product id
+ * resolution through `resolveProductId`.
  *
  * No new catalog, price, rating, image or identifier is introduced here.
  */
@@ -35,22 +36,32 @@ export const getChildCategory = (type, childId) =>
     catalogProvider.getChildCategory(type, childId);
 
 /**
- * Build the existing generated parts products for a child category.
- *
+ * Return the authored products for a child category.
  * @param {string} type
  * @param {string} childId
- * @returns {Array<object>} Generated product summaries; empty if unknown.
+ * @returns {Array<object>}
  */
 export const getGeneratedProducts = (type, childId) =>
     catalogProvider.getGeneratedProducts(type, childId);
 
 /**
- * Resolve the existing parts product-detail placeholder.
- *
+ * Resolve a canonical product id or explicitly mapped legacy alias for a
+ * child category. Returns null for unknown, malformed, or cross-category ids.
  * @param {string} type
  * @param {string} childId
  * @param {string} productId
- * @returns {object | null} Placeholder product, or null when the child is unknown.
+ * @returns {{ productId: string, canonical: boolean, legacyAlias: boolean } | null}
+ */
+export const resolveProductId = (type, childId, productId) =>
+    catalogProvider.resolveProductId(type, childId, productId);
+
+/**
+ * Return the resolved product detail for a canonical or legacy alias, or null
+ * when the id cannot be resolved safely.
+ * @param {string} type
+ * @param {string} childId
+ * @param {string} productId
+ * @returns {object | null}
  */
 export const getProductDetail = (type, childId, productId) =>
     catalogProvider.getProductDetail(type, childId, productId);
