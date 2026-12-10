@@ -1,0 +1,120 @@
+.admin-orders-page, .admin-order-detail-page {
+  padding: 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.filter-bar {
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.orders-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.orders-table th, .orders-table td {
+  padding: 0.75rem;
+  border-bottom: 1px solid #333;
+  text-align: left;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: #fff;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.status-badge, .payment-badge {
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  text-transform: capitalize;
+}
+
+.status-badge.status-pending { background: #333; }
+.status-badge.status-confirmed { background: #1a3a5c; }
+.status-badge.status-processing { background: #3a2a1a; }
+.status-badge.status-shipped { background: #1a3a2a; }
+.status-badge.status-delivered { background: #1a3a1a; }
+.status-badge.status-cancelled { background: #3a1a1a; }
+
+.payment-badge.payment-unpaid { color: #ff6b6b; }
+.payment-badge.payment-collected { color: #6bff6b; }
+
+.order-section {
+  background: #1a1a1a;
+  padding: 1rem;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
+
+.order-items {
+  list-style: none;
+  padding: 0;
+}
+
+.order-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #333;
+}
+
+.order-total {
+  font-size: 1.2rem;
+  margin-top: 1rem;
+}
+
+.status-history {
+  list-style: none;
+  padding: 0;
+}
+
+.status-history li {
+  padding: 0.25rem 0;
+  color: #aaa;
+  font-size: 0.9rem;
+}
+
+.action-error {
+  color: #ff6b6b;
+  background: #3a1a1a;
+  padding: 0.75rem;
+  border-radius: 4px;
+  margin-bottom: 1rem;
+}
+
+.action-success {
+  color: #6bff6b;
+  background: #1a3a1a;
+  padding: 0.75rem;
+  border-radius: 4px;
+  margin-bottom: 1rem;
+}
+
+.confirm-payment-btn {
+  margin-top: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: #2a5a2a;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.status-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.error {
+  color: #ff6b6b;
+}
