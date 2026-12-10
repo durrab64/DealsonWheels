@@ -1,0 +1,13 @@
+{
+  "name": "dealsonwheels-functions",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^6.1.0"
+  }
+}
