@@ -120,6 +120,35 @@ export const useAuth = () => {
     return context;
 };
 
+/**
+ * Attach the trusted admin custom claim to the app user object.
+ *
+ * UX ONLY: admin pages use this to decide what to render. Firestore rules and
+ * callable Functions re-verify `request.auth.token.admin` server-side.
+ *
+ * Claim staleness: Firebase custom claims are embedded in ID tokens, so a
+ * grant or revocation may not be observed until the token refreshes (up to
+ * one hour) or the user reloads/re-authenticates. After a known privilege
+ * change the operational procedure is to force an ID token refresh or require
+ * reauthentication. Server-side checks use the same token and have the same
+ * window; revocation is not instantaneous.
+ *
+ * `token` below is NOT a Firebase ID token: it only exposes the verified
+ * admin claim for UI checks.
+ */
+const withAdminClaim = async (appUser, firebaseUser) => {
+    let isAdmin = false;
+    try {
+        if (firebaseUser && typeof firebaseUser.getIdTokenResult === 'function') {
+            const tokenResult = await firebaseUser.getIdTokenResult();
+            isAdmin = tokenResult?.claims?.admin === true;
+        }
+    } catch {
+        isAdmin = false;
+    }
+    return { ...appUser, admin: isAdmin, token: { admin: isAdmin } };
+};
+
 export const AuthProvider = ({ children }) => {
     // Persistence (validation, parsing, serialization) lives in the adapter.
     // Firebase Auth state is authoritative once initialized.
@@ -135,16 +164,21 @@ export const AuthProvider = ({ children }) => {
     // Initialize Firebase Auth state listener on mount.
     useEffect(() => {
         authProvider.init();
-        const unsubscribe = authProvider.onAuthStateChanged((user) => {
+        const unsubscribe = authProvider.onAuthStateChanged(async (user) => {
             if (user) {
                 authProvider.saveUser(user);
-                setUser({
-                    id: user.uid,
-                    name: user.displayName || '',
-                    email: user.email,
-                    avatarUrl: user.photoURL || null,
-                    isAnonymous: user.isAnonymous || false,
-                });
+                setUser(
+                    await withAdminClaim(
+                        {
+                            id: user.uid,
+                            name: user.displayName || '',
+                            email: user.email,
+                            avatarUrl: user.photoURL || null,
+                            isAnonymous: user.isAnonymous || false,
+                        },
+                        user
+                    )
+                );
             } else {
                 setUser(null);
                 authProvider.clearUser();
@@ -165,13 +199,18 @@ export const AuthProvider = ({ children }) => {
         await ensureGuestCartClaimBeforeIdentityChange();
 
         const user = await authProvider.login(email, password);
-        setUser({
-            id: user.uid,
-            name: user.name,
-            email: user.email,
-            avatarUrl: user.avatarUrl,
-            isAnonymous: user.isAnonymous,
-        });
+        setUser(
+            await withAdminClaim(
+                {
+                    id: user.uid,
+                    name: user.name,
+                    email: user.email,
+                    avatarUrl: user.avatarUrl,
+                    isAnonymous: user.isAnonymous,
+                },
+                user
+            )
+        );
         return user;
     };
 
@@ -194,13 +233,18 @@ export const AuthProvider = ({ children }) => {
             user = await authProvider.signup(email, password, name);
         }
 
-        setUser({
-            id: user.uid,
-            name: user.name || name || user.displayName || '',
-            email: user.email,
-            avatarUrl: user.avatarUrl || user.photoURL || null,
-            isAnonymous: false,
-        });
+        setUser(
+            await withAdminClaim(
+                {
+                    id: user.uid,
+                    name: user.name || name || user.displayName || '',
+                    email: user.email,
+                    avatarUrl: user.avatarUrl || user.photoURL || null,
+                    isAnonymous: false,
+                },
+                user
+            )
+        );
         return user;
     };
 

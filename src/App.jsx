@@ -13,6 +13,12 @@ import OrderDetailPage from './pages/OrderDetailPage';
 import AdminOrdersPage from './pages/AdminOrdersPage';
 import AdminOrderDetailPage from './pages/AdminOrderDetailPage';
 import AdminCatalogPage from './pages/AdminCatalogPage';
+import AdminPaymentsPage from './pages/AdminPaymentsPage';
+import AdminAttentionPage from './pages/AdminAttentionPage';
+import AdminOverviewPage from './pages/AdminOverviewPage';
+import AdminDeliveryPage from './pages/AdminDeliveryPage';
+import AdminReturnsPage from './pages/AdminReturnsPage';
+import NotificationsPage from './pages/NotificationsPage';
 import BuySellPage from './pages/BuySellPage';
 import BuySellProductPage from './pages/BuySellProductPage';
 import TradePage from './pages/TradePage';
@@ -49,6 +55,12 @@ function App() {
               <Route path="/admin/orders" element={<AdminOrdersPage />} />
               <Route path="/admin/orders/:orderId" element={<AdminOrderDetailPage />} />
               <Route path="/admin/catalog" element={<AdminCatalogPage />} />
+              <Route path="/admin/payments" element={<AdminPaymentsPage />} />
+              <Route path="/admin/attention" element={<AdminAttentionPage />} />
+              <Route path="/admin/overview" element={<AdminOverviewPage />} />
+              <Route path="/admin/delivery" element={<AdminDeliveryPage />} />
+              <Route path="/admin/returns" element={<AdminReturnsPage />} />
+              <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/buy-sell" element={<BuySellPage />} />
               <Route path="/sell-car" element={<SellCarPage />} />
               <Route path="/category/cars/used/:id" element={<BuySellProductPage />} />

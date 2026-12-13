@@ -667,4 +667,5 @@ exports.confirmGuestCartMigration = onCall({ region: 'asia-south1' }, async (req
 const checkout = require('./checkout.js');
 exports.createOrder = checkout.createOrder;
 exports.updateOrderStatus = checkout.updateOrderStatus;
+exports.cancelOrder = checkout.cancelOrder;
 exports.confirmPaymentCollection = checkout.confirmPaymentCollection;

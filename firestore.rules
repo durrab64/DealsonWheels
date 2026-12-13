@@ -1,5 +1,25 @@
+rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.admin == true;
+    }
+
+    // Exclusive millisecond bound for the return window: the end of the 7th
+    // calendar day after delivery, in Pakistan Standard Time (UTC+5, no DST).
+    // Shift to PKT wall clock, floor to the day, add 8 days, shift back.
+    function pktReturnDeadlineMillis(deliveredMillis) {
+      return (deliveredMillis + 18000000)
+        - ((deliveredMillis + 18000000) % 86400000)
+        + 691200000
+        - 18000000;
+    }
 
     // ------------------------------------------------------------------
     // Cart documents: UID-scoped. One cart document per Firebase Auth UID.
@@ -185,6 +205,457 @@ service cloud.firestore {
       // Delete: admin only.
       allow delete: if request.auth != null
         && request.auth.token.admin == true;
+    }
+
+    // ------------------------------------------------------------------
+    // Delivery configuration (P3-CP4.2): authenticated read for checkout
+    // display, admin-only validated writes. Nested coverage semantics are
+    // additionally enforced by the trusted checkout function.
+    // ------------------------------------------------------------------
+    match /settings/delivery {
+      allow read: if request.auth != null;
+
+      allow create, update: if request.auth != null
+        && request.auth.token.admin == true
+        && request.resource.data.keys().hasOnly([
+          'schema', 'version', 'active', 'currency', 'feeMinor',
+          'coverage', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.schema == 'dealsonwheels.delivery-config'
+        && request.resource.data.version == 1
+        && request.resource.data.active is bool
+        && request.resource.data.currency == 'PKR'
+        && request.resource.data.coverage.mode == 'allowlist'
+        && request.resource.data.coverage.cities is list
+        && request.resource.data.coverage.cities.size() <= 100
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid
+        && (
+          request.resource.data.active == false
+          || (
+            request.resource.data.feeMinor is int
+            && request.resource.data.feeMinor > 0
+            && request.resource.data.feeMinor <= 100000000
+            && request.resource.data.coverage.cities.size() > 0
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Return requests (P3-CP5.2): customer creates an eligible request for
+    // an owned delivered/completed order; admin tracks it. No refund,
+    // inspection or restock fields may be written here.
+    // ------------------------------------------------------------------
+    match /returnRequests/{caseId} {
+      // Every admin transition must create exactly one matching audit event
+      // (append-only subcollection). The event must not exist beforehand and
+      // its fields must match the parent transition.
+      function hasAuditEvent() {
+        return request.resource.data.lastEventId is string
+          && !exists(/databases/$(database)/documents/returnRequests/$(caseId)/history/$(request.resource.data.lastEventId))
+          && getAfter(/databases/$(database)/documents/returnRequests/$(caseId)/history/$(request.resource.data.lastEventId)).data.fromStatus == resource.data.status
+          && getAfter(/databases/$(database)/documents/returnRequests/$(caseId)/history/$(request.resource.data.lastEventId)).data.toStatus == request.resource.data.status
+          && getAfter(/databases/$(database)/documents/returnRequests/$(caseId)/history/$(request.resource.data.lastEventId)).data.by == request.auth.uid
+          && getAfter(/databases/$(database)/documents/returnRequests/$(caseId)/history/$(request.resource.data.lastEventId)).data.at == request.time
+          && getAfter(/databases/$(database)/documents/returnRequests/$(caseId)/history/$(request.resource.data.lastEventId)).data.reason == request.resource.data.adminReason;
+      }
+
+      allow read: if isSignedIn()
+        && (resource.data.customerUid == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          'schema', 'version', 'orderId', 'customerUid', 'productId',
+          'productName', 'unitPriceMinor', 'quantity', 'reason',
+          'description', 'resolutionPreference', 'status', 'requestedAt',
+          'deliveredAt', 'windowEndsAt', 'lockId', 'orderItem'
+        ])
+        && request.resource.data.schema == 'dealsonwheels.return-request'
+        && request.resource.data.version == 1
+        && request.resource.data.customerUid == request.auth.uid
+        && request.resource.data.status == 'requested'
+        && request.resource.data.requestedAt == request.time
+        && request.resource.data.reason in ['incorrect', 'damaged', 'defective']
+        && request.resource.data.resolutionPreference in ['refund', 'replacement']
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity >= 1
+        && request.resource.data.quantity <= 99
+        && request.resource.data.unitPriceMinor is int
+        && request.resource.data.unitPriceMinor >= 0
+        && request.resource.data.productName is string
+        && request.resource.data.productName.size() <= 200
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 1000
+        && request.resource.data.orderId is string
+        && request.resource.data.productId is string
+        && request.resource.data.lockId == request.resource.data.orderId + '_' + request.resource.data.productId
+        && request.resource.data.deliveredAt is timestamp
+        && request.resource.data.windowEndsAt is timestamp
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.customerUid == request.auth.uid
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.status in ['delivered', 'completed']
+        && request.resource.data.deliveredAt == get(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.deliveredAt
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.items.hasAll([request.resource.data.orderItem])
+        && request.resource.data.orderItem.productId == request.resource.data.productId
+        && request.resource.data.quantity <= request.resource.data.orderItem.quantity
+        && request.resource.data.unitPriceMinor == request.resource.data.orderItem.unitPriceMinor
+        && getAfter(/databases/$(database)/documents/returnItemLocks/$(request.resource.data.lockId)).data.activeCaseId == caseId
+        && request.time.toMillis() < pktReturnDeadlineMillis(request.resource.data.deliveredAt.toMillis());
+
+      // --- P3-CP5.3 admin transition matrix -------------------------------
+      // requested -> approved | rejected
+      // approved  -> received
+      // received  -> inspected
+      // inspected -> resolved | rejected
+      // All transitions are admin-only, audited, and lock-consistent.
+
+      // requested -> approved (lock stays active)
+      allow update: if isAdmin()
+        && resource.data.status == 'requested'
+        && request.resource.data.status == 'approved'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminUid', 'updatedAt', 'lastEventId', 'adminReason'])
+        && request.resource.data.adminUid == request.auth.uid
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.adminReason is string
+        && request.resource.data.adminReason.size() <= 500
+        && hasAuditEvent()
+        && get(/databases/$(database)/documents/returnItemLocks/$(resource.data.lockId)).data.activeCaseId == caseId;
+
+      // requested|inspected -> rejected (lock cleared, remaining unchanged)
+      allow update: if isAdmin()
+        && resource.data.status in ['requested', 'inspected']
+        && request.resource.data.status == 'rejected'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminUid', 'updatedAt', 'lastEventId', 'adminReason'])
+        && request.resource.data.adminUid == request.auth.uid
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.adminReason is string
+        && request.resource.data.adminReason.size() > 0
+        && request.resource.data.adminReason.size() <= 500
+        && hasAuditEvent()
+        && getAfter(/databases/$(database)/documents/returnItemLocks/$(resource.data.lockId)).data.activeCaseId == null;
+
+      // approved -> received (lock stays active)
+      allow update: if isAdmin()
+        && resource.data.status == 'approved'
+        && request.resource.data.status == 'received'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminUid', 'updatedAt', 'lastEventId', 'adminReason', 'receivedAt', 'receivedBy'])
+        && request.resource.data.adminUid == request.auth.uid
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.receivedAt == request.time
+        && request.resource.data.receivedBy == request.auth.uid
+        && request.resource.data.adminReason is string
+        && request.resource.data.adminReason.size() <= 500
+        && hasAuditEvent()
+        && get(/databases/$(database)/documents/returnItemLocks/$(resource.data.lockId)).data.activeCaseId == caseId;
+
+      // received -> inspected (per-item inspection record)
+      allow update: if isAdmin()
+        && resource.data.status == 'received'
+        && request.resource.data.status == 'inspected'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminUid', 'updatedAt', 'lastEventId', 'adminReason', 'inspection'])
+        && request.resource.data.adminUid == request.auth.uid
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.adminReason is string
+        && request.resource.data.adminReason.size() <= 500
+        && request.resource.data.inspection.keys().hasOnly(['quantityReceived', 'condition', 'notes', 'resellable', 'inspectedBy', 'inspectedAt'])
+        && request.resource.data.inspection.quantityReceived is int
+        && request.resource.data.inspection.quantityReceived >= 1
+        && request.resource.data.inspection.quantityReceived <= resource.data.quantity
+        && request.resource.data.inspection.condition is string
+        && request.resource.data.inspection.condition.size() > 0
+        && request.resource.data.inspection.condition.size() <= 200
+        && request.resource.data.inspection.notes is string
+        && request.resource.data.inspection.notes.size() <= 1000
+        && request.resource.data.inspection.resellable is bool
+        && request.resource.data.inspection.inspectedBy == request.auth.uid
+        && request.resource.data.inspection.inspectedAt == request.time
+        && hasAuditEvent()
+        && get(/databases/$(database)/documents/returnItemLocks/$(resource.data.lockId)).data.activeCaseId == caseId;
+
+      // inspected -> resolved (lock cleared; remaining reduced only when the
+      // resolution expects goods to be kept by the business)
+      allow update: if isAdmin()
+        && resource.data.status == 'inspected'
+        && request.resource.data.status == 'resolved'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminUid', 'updatedAt', 'lastEventId', 'adminReason', 'resolution'])
+        && request.resource.data.adminUid == request.auth.uid
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.adminReason is string
+        && request.resource.data.adminReason.size() > 0
+        && request.resource.data.adminReason.size() <= 500
+        && request.resource.data.resolution.keys().hasOnly(['type', 'notes', 'resolvedBy', 'resolvedAt'])
+        && request.resource.data.resolution.type in ['refund_due', 'replacement_pending', 'no_action']
+        && request.resource.data.resolution.notes is string
+        && request.resource.data.resolution.notes.size() <= 1000
+        && request.resource.data.resolution.resolvedBy == request.auth.uid
+        && request.resource.data.resolution.resolvedAt == request.time
+        && hasAuditEvent()
+        && getAfter(/databases/$(database)/documents/returnItemLocks/$(resource.data.lockId)).data.activeCaseId == null
+        && getAfter(/databases/$(database)/documents/returnItemLocks/$(resource.data.lockId)).data.remainingQuantity == (
+          get(/databases/$(database)/documents/returnItemLocks/$(resource.data.lockId)).data.remainingQuantity
+          - (request.resource.data.resolution.type == 'no_action' ? 0 : resource.data.inspection.quantityReceived)
+        );
+
+      allow delete: if false;
+
+      // Append-only audit history. Customers may read their own case history;
+      // only admins create events, and no one may update or delete them.
+      match /history/{eventId} {
+        allow read: if isSignedIn()
+          && (get(/databases/$(database)/documents/returnRequests/$(caseId)).data.customerUid == request.auth.uid || isAdmin());
+
+        // Every event must be the one referenced by the parent transition
+        // (lastEventId), change the status, and match the transition's action.
+        // This prevents standalone no-op or unrelated history events.
+        allow create: if isAdmin()
+          && request.resource.data.keys().hasOnly(['fromStatus', 'toStatus', 'by', 'at', 'reason', 'action'])
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.at == request.time
+          && eventId == getAfter(/databases/$(database)/documents/returnRequests/$(caseId)).data.lastEventId
+          && request.resource.data.fromStatus == get(/databases/$(database)/documents/returnRequests/$(caseId)).data.status
+          && request.resource.data.toStatus == getAfter(/databases/$(database)/documents/returnRequests/$(caseId)).data.status
+          && request.resource.data.fromStatus != request.resource.data.toStatus
+          && (
+            (request.resource.data.action == 'approved'
+              && request.resource.data.fromStatus == 'requested'
+              && request.resource.data.toStatus == 'approved')
+            || (request.resource.data.action == 'rejected'
+              && request.resource.data.fromStatus in ['requested', 'inspected']
+              && request.resource.data.toStatus == 'rejected')
+            || (request.resource.data.action == 'received'
+              && request.resource.data.fromStatus == 'approved'
+              && request.resource.data.toStatus == 'received')
+            || (request.resource.data.action == 'inspected'
+              && request.resource.data.fromStatus == 'received'
+              && request.resource.data.toStatus == 'inspected')
+            || (request.resource.data.action == 'resolved'
+              && request.resource.data.fromStatus == 'inspected'
+              && request.resource.data.toStatus == 'resolved')
+          )
+          && request.resource.data.reason is string
+          && request.resource.data.reason.size() <= 500;
+
+        allow update, delete: if false;
+      }
+
+      // Manual refund tracking (P3-CP5.4.1). These are ADMIN ATTESTATIONS,
+      // not independently bank-verified payments. One refund per case,
+      // deterministic ID (refundId == caseId), append-only status changes.
+      match /refunds/{refundId} {
+        function refundAuditOk() {
+          return request.resource.data.lastEventId is string
+            && !exists(/databases/$(database)/documents/returnRequests/$(caseId)/refunds/$(refundId)/history/$(request.resource.data.lastEventId))
+            && getAfter(/databases/$(database)/documents/returnRequests/$(caseId)/refunds/$(refundId)/history/$(request.resource.data.lastEventId)).data.fromStatus == resource.data.status
+            && getAfter(/databases/$(database)/documents/returnRequests/$(caseId)/refunds/$(refundId)/history/$(request.resource.data.lastEventId)).data.toStatus == request.resource.data.status
+            && getAfter(/databases/$(database)/documents/returnRequests/$(caseId)/refunds/$(refundId)/history/$(request.resource.data.lastEventId)).data.by == request.auth.uid
+            && getAfter(/databases/$(database)/documents/returnRequests/$(caseId)/refunds/$(refundId)/history/$(request.resource.data.lastEventId)).data.at == request.time
+            && getAfter(/databases/$(database)/documents/returnRequests/$(caseId)/refunds/$(refundId)/history/$(request.resource.data.lastEventId)).data.reason == request.resource.data.adminReason;
+        }
+
+        allow read: if isSignedIn()
+          && (resource.data.customerUid == request.auth.uid || isAdmin());
+
+        allow create: if isAdmin()
+          && refundId == caseId
+          && request.resource.data.keys().hasOnly([
+            'schema', 'version', 'orderId', 'caseId', 'customerUid', 'productId',
+            'quantity', 'unitPriceMinor', 'lineTotalMinor', 'eligibleAmountMinor',
+            'deliveryFeeRefundMinor', 'approvedAmountMinor', 'status',
+            'createdAt', 'createdBy', 'adminReason', 'updatedAt', 'lastEventId'
+          ])
+          && request.resource.data.schema == 'dealsonwheels.refund'
+          && request.resource.data.version == 1
+          && request.resource.data.caseId == caseId
+          && request.resource.data.orderId == get(/databases/$(database)/documents/returnRequests/$(caseId)).data.orderId
+          && request.resource.data.customerUid == get(/databases/$(database)/documents/returnRequests/$(caseId)).data.customerUid
+          && request.resource.data.productId == get(/databases/$(database)/documents/returnRequests/$(caseId)).data.productId
+          && get(/databases/$(database)/documents/returnRequests/$(caseId)).data.status == 'resolved'
+          && get(/databases/$(database)/documents/returnRequests/$(caseId)).data.resolution.type == 'refund_due'
+          && get(/databases/$(database)/documents/returnRequests/$(caseId)).data.inspection.quantityReceived is int
+          && request.resource.data.quantity == get(/databases/$(database)/documents/returnRequests/$(caseId)).data.inspection.quantityReceived
+          && request.resource.data.unitPriceMinor == get(/databases/$(database)/documents/returnRequests/$(caseId)).data.unitPriceMinor
+          && request.resource.data.lineTotalMinor == request.resource.data.quantity * request.resource.data.unitPriceMinor
+          && request.resource.data.eligibleAmountMinor == request.resource.data.lineTotalMinor
+          && request.resource.data.deliveryFeeRefundMinor == 0
+          && request.resource.data.approvedAmountMinor == request.resource.data.eligibleAmountMinor
+          && request.resource.data.approvedAmountMinor <= get(/databases/$(database)/documents/orders/$(get(/databases/$(database)/documents/returnRequests/$(caseId)).data.orderId)).data.totalMinor
+          && request.resource.data.status == 'pending'
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.adminReason is string
+          && request.resource.data.adminReason.size() > 0
+          && request.resource.data.adminReason.size() <= 500
+          && !exists(/databases/$(database)/documents/returnRequests/$(caseId)/refunds/$(refundId)/history/$(request.resource.data.lastEventId))
+          && getAfter(/databases/$(database)/documents/returnRequests/$(caseId)/refunds/$(refundId)/history/$(request.resource.data.lastEventId)).data.fromStatus == 'none'
+          && getAfter(/databases/$(database)/documents/returnRequests/$(caseId)/refunds/$(refundId)/history/$(request.resource.data.lastEventId)).data.toStatus == 'pending'
+          && getAfter(/databases/$(database)/documents/returnRequests/$(caseId)/refunds/$(refundId)/history/$(request.resource.data.lastEventId)).data.action == 'pending'
+          && getAfter(/databases/$(database)/documents/returnRequests/$(caseId)/refunds/$(refundId)/history/$(request.resource.data.lastEventId)).data.by == request.auth.uid
+          && getAfter(/databases/$(database)/documents/returnRequests/$(caseId)/refunds/$(refundId)/history/$(request.resource.data.lastEventId)).data.at == request.time
+          && getAfter(/databases/$(database)/documents/returnRequests/$(caseId)/refunds/$(refundId)/history/$(request.resource.data.lastEventId)).data.reason == request.resource.data.adminReason;
+
+        // pending -> paid (attestation that the admin sent the money)
+        allow update: if isAdmin()
+          && resource.data.status == 'pending'
+          && request.resource.data.status == 'paid'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'method', 'referenceMasked', 'paidAt', 'paidBy', 'adminReason', 'updatedAt', 'lastEventId'])
+          && request.resource.data.method in ['bank_transfer', 'mobile_wallet']
+          && request.resource.data.referenceMasked is string
+          && request.resource.data.referenceMasked.size() > 0
+          && request.resource.data.referenceMasked.size() <= 40
+          && request.resource.data.paidAt == request.time
+          && request.resource.data.paidBy == request.auth.uid
+          && request.resource.data.adminReason is string
+          && request.resource.data.adminReason.size() > 0
+          && request.resource.data.adminReason.size() <= 500
+          && request.resource.data.updatedAt == request.time
+          && refundAuditOk();
+
+        // paid -> verified (attestation that the customer confirmed receipt)
+        allow update: if isAdmin()
+          && resource.data.status == 'paid'
+          && request.resource.data.status == 'verified'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'verifiedAt', 'verifiedBy', 'adminReason', 'updatedAt', 'lastEventId'])
+          && request.resource.data.verifiedAt == request.time
+          && request.resource.data.verifiedBy == request.auth.uid
+          && request.resource.data.adminReason is string
+          && request.resource.data.adminReason.size() > 0
+          && request.resource.data.adminReason.size() <= 500
+          && request.resource.data.updatedAt == request.time
+          && refundAuditOk();
+
+        // pending|paid -> failed (terminal)
+        allow update: if isAdmin()
+          && resource.data.status in ['pending', 'paid']
+          && request.resource.data.status == 'failed'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminReason', 'updatedAt', 'lastEventId'])
+          && request.resource.data.adminReason is string
+          && request.resource.data.adminReason.size() > 0
+          && request.resource.data.adminReason.size() <= 500
+          && request.resource.data.updatedAt == request.time
+          && refundAuditOk();
+
+        allow delete: if false;
+
+        // Append-only refund audit history, each event tied to its parent.
+        match /history/{eventId} {
+          allow read: if isSignedIn()
+            && (get(/databases/$(database)/documents/returnRequests/$(caseId)).data.customerUid == request.auth.uid || isAdmin());
+
+          allow create: if isAdmin()
+            && request.resource.data.keys().hasOnly(['fromStatus', 'toStatus', 'by', 'at', 'reason', 'action'])
+            && request.resource.data.by == request.auth.uid
+            && request.resource.data.at == request.time
+            && request.resource.data.reason is string
+            && request.resource.data.reason.size() <= 500
+            && eventId == getAfter(/databases/$(database)/documents/returnRequests/$(caseId)/refunds/$(refundId)).data.lastEventId
+            && request.resource.data.fromStatus != request.resource.data.toStatus
+            && (
+              (request.resource.data.action == 'pending'
+                && request.resource.data.fromStatus == 'none'
+                && request.resource.data.toStatus == 'pending'
+                && !exists(/databases/$(database)/documents/returnRequests/$(caseId)/refunds/$(refundId)))
+              || (request.resource.data.action == 'paid'
+                && request.resource.data.fromStatus == 'pending'
+                && request.resource.data.toStatus == 'paid')
+              || (request.resource.data.action == 'verified'
+                && request.resource.data.fromStatus == 'paid'
+                && request.resource.data.toStatus == 'verified')
+              || (request.resource.data.action == 'failed'
+                && request.resource.data.fromStatus in ['pending', 'paid']
+                && request.resource.data.toStatus == 'failed')
+            );
+
+          allow update, delete: if false;
+        }
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // Per order-item return locks (P3-CP5.2): exactly one active request per
+    // order item; remaining quantity survives resolved cases.
+    // ------------------------------------------------------------------
+    match /returnItemLocks/{lockId} {
+      allow read: if isSignedIn()
+        && (resource.data.customerUid == request.auth.uid || isAdmin());
+
+      // First request for an item: create the lock with the full ordered
+      // quantity taken from the trusted order item.
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          'schema', 'version', 'orderId', 'productId', 'customerUid',
+          'orderedQuantity', 'remainingQuantity', 'activeCaseId', 'updatedAt'
+        ])
+        && request.resource.data.schema == 'dealsonwheels.return-item-lock'
+        && request.resource.data.version == 1
+        && request.resource.data.customerUid == request.auth.uid
+        && lockId == request.resource.data.orderId + '_' + request.resource.data.productId
+        && request.resource.data.orderedQuantity is int
+        && request.resource.data.orderedQuantity >= 1
+        && request.resource.data.orderedQuantity <= 99
+        && request.resource.data.remainingQuantity == request.resource.data.orderedQuantity
+        && request.resource.data.activeCaseId is string
+        && request.resource.data.updatedAt == request.time
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.customerUid == request.auth.uid
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.status in ['delivered', 'completed']
+        && !exists(/databases/$(database)/documents/returnRequests/$(request.resource.data.activeCaseId))
+        && getAfter(/databases/$(database)/documents/returnRequests/$(request.resource.data.activeCaseId)).data.customerUid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/returnRequests/$(request.resource.data.activeCaseId)).data.orderId == request.resource.data.orderId
+        && getAfter(/databases/$(database)/documents/returnRequests/$(request.resource.data.activeCaseId)).data.productId == request.resource.data.productId
+        && getAfter(/databases/$(database)/documents/returnRequests/$(request.resource.data.activeCaseId)).data.quantity <= request.resource.data.orderedQuantity
+        && request.resource.data.orderedQuantity == getAfter(/databases/$(database)/documents/returnRequests/$(request.resource.data.activeCaseId)).data.orderItem.quantity;
+
+      // Later request for the same item: only when no request is active.
+      allow update: if isSignedIn()
+        && resource.data.customerUid == request.auth.uid
+        && resource.data.activeCaseId == null
+        && request.resource.data.keys().hasOnly([
+          'schema', 'version', 'orderId', 'productId', 'customerUid',
+          'orderedQuantity', 'remainingQuantity', 'activeCaseId', 'updatedAt'
+        ])
+        && request.resource.data.orderId == resource.data.orderId
+        && request.resource.data.productId == resource.data.productId
+        && request.resource.data.customerUid == resource.data.customerUid
+        && request.resource.data.orderedQuantity == resource.data.orderedQuantity
+        && request.resource.data.remainingQuantity == resource.data.remainingQuantity
+        && request.resource.data.activeCaseId is string
+        && request.resource.data.updatedAt == request.time
+        && !exists(/databases/$(database)/documents/returnRequests/$(request.resource.data.activeCaseId))
+        && getAfter(/databases/$(database)/documents/returnRequests/$(request.resource.data.activeCaseId)).data.customerUid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/returnRequests/$(request.resource.data.activeCaseId)).data.orderId == resource.data.orderId
+        && getAfter(/databases/$(database)/documents/returnRequests/$(request.resource.data.activeCaseId)).data.productId == resource.data.productId
+        && getAfter(/databases/$(database)/documents/returnRequests/$(request.resource.data.activeCaseId)).data.quantity <= resource.data.remainingQuantity;
+
+      // Admin case-management updates:
+      // - approval keeps the active lock;
+      // - rejection clears it and leaves the remaining quantity unchanged;
+      // - resolution clears it and reduces the remaining quantity by the
+      //   inspected quantity unless the outcome is `no_action`.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeCaseId', 'remainingQuantity', 'updatedAt'])
+        && request.resource.data.orderId == resource.data.orderId
+        && request.resource.data.productId == resource.data.productId
+        && request.resource.data.customerUid == resource.data.customerUid
+        && request.resource.data.orderedQuantity == resource.data.orderedQuantity
+        && request.resource.data.updatedAt == request.time
+        && resource.data.activeCaseId is string
+        && (
+          (getAfter(/databases/$(database)/documents/returnRequests/$(resource.data.activeCaseId)).data.status == 'approved'
+            && request.resource.data.activeCaseId == resource.data.activeCaseId
+            && request.resource.data.remainingQuantity == resource.data.remainingQuantity)
+          || (getAfter(/databases/$(database)/documents/returnRequests/$(resource.data.activeCaseId)).data.status == 'rejected'
+            && request.resource.data.activeCaseId == null
+            && request.resource.data.remainingQuantity == resource.data.remainingQuantity)
+          || (getAfter(/databases/$(database)/documents/returnRequests/$(resource.data.activeCaseId)).data.status == 'resolved'
+            && request.resource.data.activeCaseId == null
+            && request.resource.data.remainingQuantity == resource.data.remainingQuantity
+              - (getAfter(/databases/$(database)/documents/returnRequests/$(resource.data.activeCaseId)).data.resolution.type == 'no_action'
+                  ? 0
+                  : getAfter(/databases/$(database)/documents/returnRequests/$(resource.data.activeCaseId)).data.inspection.quantityReceived))
+        );
+
+      allow delete: if false;
     }
 
     // ------------------------------------------------------------------

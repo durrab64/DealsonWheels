@@ -1,43 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getFirestore, collection, query, where, orderBy, getDocs } from 'firebase/firestore';
-import { app } from '../firebase/config.js';
+import { useOrderHistory } from '../hooks/useOrderHistory';
 import { formatMoney, createMoney } from '../data/money';
+import { statusLabel } from '../data/orderStatus';
 import './OrderHistoryPage.css';
-
-const db = getFirestore(app);
 
 const OrderHistoryPage = () => {
   const { user, openLogin } = useAuth();
   const navigate = useNavigate();
-  const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    if (!user) {
-      setLoading(false);
-      return;
-    }
-    const fetchOrders = async () => {
-      try {
-        const uid = user.uid || user.id;
-        const q = query(
-          collection(db, 'orders'),
-          where('customerUid', '==', uid),
-          orderBy('createdAt', 'desc')
-        );
-        const snap = await getDocs(q);
-        setOrders(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      } catch (err) {
-        setError(err.message || 'Failed to load orders');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchOrders();
-  }, [user]);
+  // Verified identity only: never a client-supplied UID.
+  const uid = user?.uid || user?.id || null;
+  const { orders, loading, error, page, hasMore, next, previous } = useOrderHistory(uid);
 
   if (!user) {
     return (
@@ -62,7 +36,7 @@ const OrderHistoryPage = () => {
     return (
       <div className="order-history-page">
         <h1>Order History</h1>
-        <p className="error">{error}</p>
+        <p className="error" role="alert">{error.message || 'Failed to load orders'}</p>
       </div>
     );
   }
@@ -71,8 +45,17 @@ const OrderHistoryPage = () => {
     return (
       <div className="order-history-page">
         <h1>Order History</h1>
-        <p>You have no orders yet.</p>
-        <button onClick={() => navigate('/')}>Start Shopping</button>
+        {page > 0 ? (
+          <p>No more orders on this page.</p>
+        ) : (
+          <p>You have no orders yet.</p>
+        )}
+        {page > 0 && (
+          <button onClick={previous}>Previous page</button>
+        )}
+        {page === 0 && (
+          <button onClick={() => navigate('/')}>Start Shopping</button>
+        )}
       </div>
     );
   }
@@ -85,18 +68,28 @@ const OrderHistoryPage = () => {
           <li key={order.id} className="order-card" onClick={() => navigate(`/orders/${order.id}`)}>
             <div className="order-header">
               <span className="order-ref">{order.orderId}</span>
-              <span className="order-status">{order.status}</span>
+              <span className="order-status">{statusLabel(order.status)}</span>
             </div>
             <div className="order-meta">
               <span>{order.createdAt?.toDate?.()?.toLocaleDateString() || '—'}</span>
               <span>{formatMoney(createMoney(order.totalMinor || 0))}</span>
             </div>
             <div className="order-payment">
-              <span>COD — {order.paymentStatus}</span>
+              <span>{order.paymentMethod || 'cod'} — {order.paymentStatus || 'unpaid'}</span>
             </div>
           </li>
         ))}
       </ul>
+
+      <nav className="order-history-pagination" aria-label="Order history pages">
+        <button type="button" onClick={previous} disabled={page === 0 || loading}>
+          Previous
+        </button>
+        <span aria-live="polite">Page {page + 1}</span>
+        <button type="button" onClick={next} disabled={!hasMore || loading}>
+          Next
+        </button>
+      </nav>
     </div>
   );
 };

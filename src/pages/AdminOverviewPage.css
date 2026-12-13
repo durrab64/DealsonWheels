@@ -1,0 +1,100 @@
+.admin-overview-page {
+  padding: 2rem;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.overview-note {
+  color: #a1a1aa;
+  font-size: 0.875rem;
+  margin: 0.5rem 0;
+}
+
+.overview-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.overview-card {
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 8px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.overview-label {
+  color: #a1a1aa;
+  font-size: 0.85rem;
+}
+
+.overview-value {
+  font-size: 2rem;
+  color: #fff;
+}
+
+.overview-sub {
+  color: #71717a;
+  font-size: 0.8rem;
+}
+
+.overview-section {
+  background: #1a1a1a;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.overview-section h2 {
+  margin-bottom: 0.5rem;
+}
+
+.overview-status-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.overview-status-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid #2a2a2a;
+  color: #d4d4d8;
+}
+
+.overview-status-list li:last-child {
+  border-bottom: none;
+}
+
+.overview-status-count {
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+.overview-warning {
+  background: #2a2110;
+  border: 1px solid #5c4a1a;
+  border-radius: 8px;
+  padding: 1rem;
+  margin: 1rem 0;
+  color: #fbbf24;
+}
+
+.overview-warning h2 {
+  margin-bottom: 0.5rem;
+}
+
+.overview-warning ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
+}
+
+.error {
+  color: #ff6b6b;
+}

@@ -330,6 +330,15 @@ const Navbar = () => {
               <span>Orders</span>
             </Link>
 
+            {/* Notifications Link */}
+            <Link
+              to="/notifications"
+              className="btn btn-outline"
+              aria-label="Notifications"
+            >
+              <span>Alerts</span>
+            </Link>
+
             {/* Cart Button */}
             <button
               type="button"
@@ -532,6 +541,14 @@ const Navbar = () => {
                     onClick={closeMobileMenu}
                   >
                     <span>My Orders</span>
+                  </Link>
+
+                  <Link
+                    to="/notifications"
+                    className="btn btn-outline w-full mt-2"
+                    onClick={closeMobileMenu}
+                  >
+                    <span>Notifications</span>
                   </Link>
 
                   <Link

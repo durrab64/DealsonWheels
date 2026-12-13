@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "statuses": [
+    "pending",
+    "confirmed",
+    "processing",
+    "shipped",
+    "out_for_delivery",
+    "delivery_failed",
+    "delivered",
+    "completed",
+    "cancelled",
+    "rejected",
+    "returned"
+  ],
+  "terminalStatuses": ["cancelled", "rejected", "returned"],
+  "transitions": [
+    { "from": "pending", "to": "confirmed", "actors": ["admin"] },
+    { "from": "pending", "to": "rejected", "actors": ["admin"], "requiresReason": true },
+    { "from": "pending", "to": "cancelled", "actors": ["customer", "admin"] },
+    { "from": "confirmed", "to": "processing", "actors": ["admin"] },
+    { "from": "confirmed", "to": "cancelled", "actors": ["customer", "admin"] },
+    { "from": "processing", "to": "shipped", "actors": ["admin"] },
+    { "from": "processing", "to": "cancelled", "actors": ["customer", "admin"] },
+    { "from": "shipped", "to": "out_for_delivery", "actors": ["admin"] },
+    { "from": "shipped", "to": "delivery_failed", "actors": ["admin"], "requiresReason": true },
+    { "from": "out_for_delivery", "to": "delivery_failed", "actors": ["admin"], "requiresReason": true },
+    { "from": "out_for_delivery", "to": "delivered", "actors": ["admin"] },
+    { "from": "delivery_failed", "to": "shipped", "actors": ["admin"], "requiresReason": true },
+    { "from": "delivery_failed", "to": "out_for_delivery", "actors": ["admin"], "requiresReason": true },
+    { "from": "delivery_failed", "to": "cancelled", "actors": ["admin"], "requiresReason": true },
+    { "from": "delivered", "to": "completed", "actors": ["admin"], "requiresPaymentCollected": true }
+  ]
+}

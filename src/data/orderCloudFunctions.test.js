@@ -47,6 +47,24 @@ beforeEach(async () => {
   if (!emulatorsReady) return;
   await signOut(getAuth(appRef)).catch(() => {});
   await testEnv.clearFirestore();
+  // createOrder fails closed without an active delivery configuration.
+  // A positive fee is required (zero-fee active configs are invalid); more
+  // delivery-fee behavior is covered by orderDelivery.functions.test.js.
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('settings').doc('delivery').set({
+      schema: 'dealsonwheels.delivery-config',
+      version: 1,
+      active: true,
+      currency: 'PKR',
+      feeMinor: 15000,
+      coverage: {
+        mode: 'allowlist',
+        cities: [{ city: 'Lahore', areas: [] }],
+      },
+      updatedAt: new Date(),
+      updatedBy: 'test-admin',
+    });
+  });
 });
 
 const emulatorTest = (name, fn, timeout = 30000) =>
@@ -157,7 +175,9 @@ describe('CP6.3.1 Order Cloud Function tests', () => {
     expect(order.items[0].unitPriceMinor).toBe(29999);
     expect(order.items[0].lineTotalMinor).toBe(59998);
     expect(order.subtotalMinor).toBe(59998);
-    expect(order.totalMinor).toBe(59998);
+    // 59998 subtotal + 15000 delivery fee from the seeded configuration.
+    expect(order.deliveryFeeMinor).toBe(15000);
+    expect(order.totalMinor).toBe(74998);
     expect(order.delivery.recipientName).toBe('Test User');
 
     // Cart should be cleared

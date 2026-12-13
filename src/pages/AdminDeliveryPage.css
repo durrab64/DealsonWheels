@@ -1,0 +1,127 @@
+.admin-delivery-page {
+  padding: 2rem;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.delivery-status {
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0;
+  border: 1px solid #2a2a2a;
+}
+
+.status-active {
+  background: #10291a;
+  border-color: #1f5a34;
+  color: #6bff9b;
+}
+
+.status-inactive {
+  background: #2a2110;
+  border-color: #5c4a1a;
+  color: #fbbf24;
+}
+
+.status-missing {
+  background: #2a1414;
+  border-color: #5c1a1a;
+  color: #ff8f8f;
+}
+
+.delivery-meta {
+  color: #a1a1aa;
+  font-size: 0.85rem;
+}
+
+.delivery-success {
+  color: #6bff9b;
+  background: #10291a;
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+}
+
+.delivery-errors {
+  color: #ff8f8f;
+  background: #2a1414;
+  border-radius: 6px;
+  padding: 0.75rem 1.5rem;
+}
+
+.delivery-form {
+  background: #1a1a1a;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-top: 1rem;
+}
+
+.delivery-cities-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.delivery-city {
+  border: 1px solid #2a2a2a;
+  border-radius: 8px;
+  padding: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.delivery-city-row,
+.delivery-area-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.delivery-city-row input,
+.delivery-area-row input,
+.delivery-form input[type='text'] {
+  flex: 1;
+  min-width: 160px;
+  padding: 0.5rem;
+  background: #2a2a2a;
+  border: 1px solid #444;
+  border-radius: 4px;
+  color: #fff;
+}
+
+.delivery-areas {
+  padding-left: 1rem;
+  border-left: 2px solid #2a2a2a;
+}
+
+.delivery-form button,
+.delivery-actions button {
+  padding: 0.4rem 0.8rem;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  background: #333;
+  color: #fff;
+}
+
+.delivery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.delivery-actions .activate-btn {
+  background: #1f5a34;
+}
+
+.delivery-form button:disabled,
+.delivery-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.error {
+  color: #ff6b6b;
+}

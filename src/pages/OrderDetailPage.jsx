@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { getFirestore, doc, getDoc } from 'firebase/firestore';
 import { app } from '../firebase/config.js';
 import { formatMoney, createMoney } from '../data/money';
+import { canCustomerCancel, statusLabel } from '../data/orderStatus';
+import ReturnRequestSection from '../components/ReturnRequestSection';
 import './OrderDetailPage.css';
 
 const db = getFirestore(app);
@@ -15,6 +17,8 @@ const OrderDetailPage = () => {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState(null);
 
   useEffect(() => {
     if (!user) {
@@ -75,15 +79,48 @@ const OrderDetailPage = () => {
 
   if (!order) return null;
 
+  const uid = user.uid || user.id;
+  const isOwner = order.customerUid === uid;
+  const showCancel = isOwner && canCustomerCancel(order.status);
+
+  const handleCancel = async () => {
+    if (cancelling) return;
+    if (!window.confirm('Cancel this order? This cannot be undone.')) return;
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      // Loaded lazily so pages/tests that never cancel do not initialize
+      // the Functions client.
+      const { cancelOrder } = await import('../data/orderService');
+      await cancelOrder({ orderId: order.id || orderId });
+      setOrder((prev) => ({ ...prev, status: 'cancelled' }));
+    } catch (err) {
+      setCancelError(err?.message || 'Cancellation failed');
+    } finally {
+      setCancelling(false);
+    }
+  };
+
   return (
     <div className="order-detail-page">
       <h1>Order {order.orderId}</h1>
 
       <div className="order-info">
-        <div><strong>Status:</strong> {order.status}</div>
+        <div><strong>Status:</strong> {statusLabel(order.status)} ({order.status})</div>
         <div><strong>Payment:</strong> {order.paymentMethod} — {order.paymentStatus}</div>
         <div><strong>Date:</strong> {order.createdAt?.toDate?.()?.toLocaleString() || '—'}</div>
+        {order.cancellationReason && (
+          <div><strong>Cancellation reason:</strong> {order.cancellationReason}</div>
+        )}
       </div>
+
+      {cancelError && <p className="error" role="alert">{cancelError}</p>}
+
+      {showCancel && (
+        <button onClick={handleCancel} disabled={cancelling} className="cancel-order-btn">
+          {cancelling ? 'Cancelling...' : 'Cancel Order'}
+        </button>
+      )}
 
       <h2>Items</h2>
       <ul className="order-items">
@@ -96,8 +133,26 @@ const OrderDetailPage = () => {
       </ul>
 
       <div className="order-total">
-        <strong>Total:</strong> {formatMoney(createMoney(order.totalMinor))}
+        <div>
+          Subtotal:{' '}
+          {formatMoney(
+            createMoney(
+              Number.isSafeInteger(order.subtotalMinor)
+                ? order.subtotalMinor
+                : order.totalMinor
+            )
+          )}
+        </div>
+        <div>
+          Delivery fee:{' '}
+          {Number.isSafeInteger(order.deliveryFeeMinor)
+            ? formatMoney(createMoney(order.deliveryFeeMinor))
+            : 'Not recorded'}
+        </div>
+        <div><strong>Total:</strong> {formatMoney(createMoney(order.totalMinor))}</div>
       </div>
+
+      <ReturnRequestSection order={order} user={user} />
 
       <h2>Delivery</h2>
       <div className="order-delivery">

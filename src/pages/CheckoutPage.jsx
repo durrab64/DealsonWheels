@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { createOrder } from '../data/orderService';
 import { formatMoney, multiplyMoney, createMoney } from '../data/money';
 import { partitionCartItems, isCartItemUnavailable, UNAVAILABLE_MANAGED_MESSAGE } from '../data/cartAvailability';
+import { useDeliveryConfig, fetchDeliveryConfig } from '../hooks/useDeliveryConfig';
+import { isConfigActive, checkCoverage } from '../data/deliveryConfig';
 import './CheckoutPage.css';
 
 const CheckoutPage = () => {
@@ -29,6 +31,25 @@ const CheckoutPage = () => {
   // the customer removes them.
   const { unavailable } = partitionCartItems(cartItems);
   const hasUnavailable = unavailable.length > 0;
+
+  // Delivery configuration is display/UX only: the callable re-reads the
+  // trusted configuration and recomputes the fee and total server-side.
+  const {
+    config: deliveryConfig,
+    loading: configLoading,
+    error: configError,
+    reload: reloadDeliveryConfig,
+  } = useDeliveryConfig();
+  const deliveryActive = isConfigActive(deliveryConfig);
+  const coverage = checkCoverage(deliveryConfig, form.city, form.area);
+  const deliveryFeeMinor = deliveryActive ? deliveryConfig.feeMinor : null;
+  const computedTotalMinor =
+    deliveryActive && Number.isSafeInteger(cartTotal + deliveryFeeMinor)
+      ? cartTotal + deliveryFeeMinor
+      : null;
+  // Only configuration blocks the button. Coverage is a hint here; the
+  // server is authoritative and rejects unsupported addresses.
+  const checkoutBlocked = configLoading || Boolean(configError) || !deliveryActive;
 
   const validate = () => {
     const e = {};
@@ -75,10 +96,50 @@ const CheckoutPage = () => {
       return;
     }
 
+    if (!deliveryActive) {
+      setServerError('Delivery is not configured yet. Checkout is unavailable.');
+      return;
+    }
+
+    if (!coverage.supported) {
+      setServerError(coverage.reason || 'Delivery is not available for this address.');
+      return;
+    }
+
     setSubmitting(true);
     setServerError(null);
 
     try {
+      // Fresh read before submitting: UX consistency only, NOT a security
+      // guarantee. The callable re-reads the configuration inside its
+      // transaction and remains authoritative.
+      const fresh = await fetchDeliveryConfig().catch(() => null);
+      if (!fresh) {
+        setServerError('Delivery settings are temporarily unavailable. Please retry.');
+        reloadDeliveryConfig();
+        return;
+      }
+      if (!isConfigActive(fresh)) {
+        setServerError('Delivery is not configured. Checkout is unavailable.');
+        reloadDeliveryConfig();
+        return;
+      }
+      const freshCoverage = checkCoverage(fresh, form.city, form.area);
+      if (!freshCoverage.supported) {
+        setServerError(freshCoverage.reason || 'Delivery is not available for this address.');
+        reloadDeliveryConfig();
+        return;
+      }
+      if (fresh.feeMinor !== deliveryFeeMinor) {
+        // Never imply the previously displayed amount was committed.
+        setServerError(
+          `The delivery fee changed to ${formatMoney(createMoney(fresh.feeMinor))}. ` +
+          'Review the updated total and submit again.'
+        );
+        reloadDeliveryConfig();
+        return;
+      }
+
       const idempotencyKey = `checkout-${user.uid || user.id}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const result = await createOrder({
         delivery: {
@@ -154,10 +215,53 @@ const CheckoutPage = () => {
               ))}
             </ul>
             <div className="checkout-total">
+              <span>Subtotal</span>
+              <span>{formatMoney(createMoney(cartTotal))}</span>
+            </div>
+            <div className="checkout-total">
+              <span>Delivery fee</span>
+              <span>
+                {deliveryActive
+                  ? formatMoney(createMoney(deliveryFeeMinor))
+                  : 'Calculated separately - not configured'}
+              </span>
+            </div>
+            <div className="checkout-total">
               <strong>Total (COD)</strong>
-              <strong>{formatMoney(createMoney(cartTotal))}</strong>
+              <strong>
+                {computedTotalMinor != null
+                  ? formatMoney(createMoney(computedTotalMinor))
+                  : 'Not final'}
+              </strong>
             </div>
             <p className="checkout-payment-note">Payment: Cash on Delivery</p>
+            {deliveryActive && (
+              <p className="checkout-payment-note">
+                The final total is confirmed on your order page after the order is created.
+              </p>
+            )}
+            {configLoading && (
+              <p className="text-zinc-400 text-sm" role="status">
+                Checking delivery settings...
+              </p>
+            )}
+            {!configLoading && configError && (
+              <div className="text-amber-400 text-sm" role="alert">
+                <p>Delivery settings are temporarily unavailable. Checkout is disabled.</p>
+                <button type="button" onClick={reloadDeliveryConfig}>Retry</button>
+              </div>
+            )}
+            {!configLoading && !configError && !deliveryActive && (
+              <p className="text-amber-400 text-sm" role="status">
+                Delivery is not configured yet, so checkout is unavailable.
+                No delivery fee has been set and delivery is not free.
+              </p>
+            )}
+            {!configLoading && !configError && deliveryActive && !coverage.supported && (
+              <p className="text-amber-400 text-sm" role="status">
+                {coverage.reason}
+              </p>
+            )}
           </div>
 
           {/* Delivery form */}
@@ -246,7 +350,7 @@ const CheckoutPage = () => {
             <button
               type="submit"
               className="checkout-submit"
-              disabled={submitting || hasUnavailable}
+              disabled={submitting || hasUnavailable || checkoutBlocked}
             >
               {submitting ? 'Placing Order...' : 'Place Order (COD)'}
             </button>

@@ -18,7 +18,7 @@ const CHILDREN = {
 };
 
 const AdminCatalogPage = () => {
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -153,6 +153,15 @@ const AdminCatalogPage = () => {
     setEditingId(null);
     setFormError(null);
   };
+
+  if (isLoading) {
+    return (
+      <div className="admin-catalog-page">
+        <h1>Admin Catalog</h1>
+        <p>Loading...</p>
+      </div>
+    );
+  }
 
   if (!user) {
     return (
