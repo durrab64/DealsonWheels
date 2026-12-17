@@ -53,7 +53,7 @@ const renderPage = () =>
     </MemoryRouter>
   );
 
-const makeDoc = (n) => ({
+const makeDoc = (n, overrides = {}) => ({
   id: `order-${n}`,
   data: () => ({
     orderId: `ORD-${String(n).padStart(3, '0')}`,
@@ -62,6 +62,7 @@ const makeDoc = (n) => ({
     totalMinor: 1000 + n,
     createdAt: { toDate: () => new Date('2026-01-01') },
     customerUid: 'user-1',
+    ...overrides,
   }),
 });
 
@@ -207,5 +208,152 @@ describe('AdminOrdersPage', () => {
     });
     expect(screen.getByRole('button', { name: 'Next' }).disabled).toBe(true);
     expect(screen.getByRole('button', { name: 'Previous' }).disabled).toBe(true);
+  });
+
+  // --- DR-01 / P3-CP12.1: reason-required transitions ---
+
+  const installCallable = (impl) => {
+    const callable = vi.fn(impl);
+    mockHttpsCallable.mockReturnValue(callable);
+    return callable;
+  };
+
+  it('performs a non-reason transition immediately', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [makeDoc(1)] });
+    const callable = installCallable(() => Promise.resolve({ data: { ok: true } }));
+    renderPage();
+    await waitFor(() => expect(screen.getByText('ORD-001')).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText(/Update status for ORD-001/i), {
+      target: { value: 'confirmed' },
+    });
+
+    await waitFor(() =>
+      expect(callable).toHaveBeenCalledWith({ orderId: 'order-1', newStatus: 'confirmed' })
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('requires a non-empty reason for a rejection', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [makeDoc(1)] });
+    const callable = installCallable(() => Promise.resolve({ data: { ok: true } }));
+    renderPage();
+    await waitFor(() => expect(screen.getByText('ORD-001')).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText(/Update status for ORD-001/i), {
+      target: { value: 'rejected' },
+    });
+    await screen.findByRole('dialog');
+
+    // Whitespace-only is rejected before the callable.
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toMatch(/reason is required/i)
+    );
+    expect(callable).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('Reason'), {
+      target: { value: '  Customer unreachable  ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() =>
+      expect(callable).toHaveBeenCalledWith({
+        orderId: 'order-1',
+        newStatus: 'rejected',
+        reason: 'Customer unreachable',
+      })
+    );
+  });
+
+  it('requires a reason for a failed delivery', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [makeDoc(1, { status: 'out_for_delivery' })] });
+    const callable = installCallable(() => Promise.resolve({ data: { ok: true } }));
+    renderPage();
+    await waitFor(() => expect(screen.getByText('ORD-001')).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText(/Update status for ORD-001/i), {
+      target: { value: 'delivery_failed' },
+    });
+    await screen.findByRole('dialog');
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Nobody home' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() =>
+      expect(callable).toHaveBeenCalledWith({
+        orderId: 'order-1',
+        newStatus: 'delivery_failed',
+        reason: 'Nobody home',
+      })
+    );
+  });
+
+  it('requires a reason for post-dispatch cancellation from delivery_failed', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [makeDoc(1, { status: 'delivery_failed' })] });
+    const callable = installCallable(() => Promise.resolve({ data: { ok: true } }));
+    renderPage();
+    await waitFor(() => expect(screen.getByText('ORD-001')).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText(/Update status for ORD-001/i), {
+      target: { value: 'cancelled' },
+    });
+    await screen.findByRole('dialog');
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Goods returning' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() =>
+      expect(callable).toHaveBeenCalledWith({
+        orderId: 'order-1',
+        newStatus: 'cancelled',
+        reason: 'Goods returning',
+      })
+    );
+  });
+
+  it('keeps backend rejections visible to the admin', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [makeDoc(1)] });
+    installCallable(() => Promise.reject(new Error('reason-required')));
+    renderPage();
+    await waitFor(() => expect(screen.getByText('ORD-001')).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText(/Update status for ORD-001/i), {
+      target: { value: 'rejected' },
+    });
+    await screen.findByRole('dialog');
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'x' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() => expect(screen.getByText(/reason-required/i)).toBeTruthy());
+  });
+
+  it('prevents duplicate submissions while a reason transition is pending', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [makeDoc(1)] });
+    const callable = installCallable(() => new Promise(() => {}));
+    renderPage();
+    await waitFor(() => expect(screen.getByText('ORD-001')).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText(/Update status for ORD-001/i), {
+      target: { value: 'rejected' },
+    });
+    await screen.findByRole('dialog');
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Duplicate test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Updating/i }).disabled).toBe(true)
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Updating/i }));
+    expect(callable).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers only lifecycle-permitted transitions', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [makeDoc(1)] });
+    renderPage();
+    await waitFor(() => expect(screen.getByText('ORD-001')).toBeTruthy());
+
+    const select = screen.getByLabelText(/Update status for ORD-001/i);
+    const values = [...select.querySelectorAll('option')].map((option) => option.value);
+    expect(values).toEqual(['', 'confirmed', 'rejected', 'cancelled']);
+    expect(values).not.toContain('delivered');
   });
 });

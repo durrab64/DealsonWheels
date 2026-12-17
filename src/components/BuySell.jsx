@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Car, DollarSign, RefreshCw, ArrowRight } from 'lucide-react';
 import { motion } from 'framer-motion';
+import SafeImage from './SafeImage';
 import './BuySell.css';
 
 const container = {
@@ -105,7 +106,7 @@ const BuySell = () => {
 
                     <motion.div variants={itemAnim} className="buy-sell-image-wrapper">
                         <div className="buy-sell-image-inner">
-                            <img
+                            <SafeImage
                                 src="https://images.unsplash.com/photo-1552519507-da3b142c6e3d?q=80&w=2070&auto=format&fit=crop"
                                 alt="Premium Car"
                                 className="buy-sell-img"

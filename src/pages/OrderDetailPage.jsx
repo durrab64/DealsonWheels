@@ -6,6 +6,7 @@ import { app } from '../firebase/config.js';
 import { formatMoney, createMoney } from '../data/money';
 import { canCustomerCancel, statusLabel } from '../data/orderStatus';
 import ReturnRequestSection from '../components/ReturnRequestSection';
+import ConfirmDialog from '../components/ConfirmDialog';
 import './OrderDetailPage.css';
 
 const db = getFirestore(app);
@@ -19,6 +20,7 @@ const OrderDetailPage = () => {
   const [error, setError] = useState(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState(null);
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
 
   useEffect(() => {
     if (!user) {
@@ -83,9 +85,12 @@ const OrderDetailPage = () => {
   const isOwner = order.customerUid === uid;
   const showCancel = isOwner && canCustomerCancel(order.status);
 
-  const handleCancel = async () => {
+  const handleCancel = () => {
     if (cancelling) return;
-    if (!window.confirm('Cancel this order? This cannot be undone.')) return;
+    setConfirmCancelOpen(true);
+  };
+
+  const performCancel = async () => {
     setCancelling(true);
     setCancelError(null);
     try {
@@ -94,6 +99,7 @@ const OrderDetailPage = () => {
       const { cancelOrder } = await import('../data/orderService');
       await cancelOrder({ orderId: order.id || orderId });
       setOrder((prev) => ({ ...prev, status: 'cancelled' }));
+      setConfirmCancelOpen(false);
     } catch (err) {
       setCancelError(err?.message || 'Cancellation failed');
     } finally {
@@ -115,6 +121,17 @@ const OrderDetailPage = () => {
       </div>
 
       {cancelError && <p className="error" role="alert">{cancelError}</p>}
+
+      <ConfirmDialog
+        open={confirmCancelOpen}
+        title="Cancel this order?"
+        message="This cannot be undone. The order will be marked cancelled."
+        confirmLabel="Cancel order"
+        danger
+        busy={cancelling}
+        onConfirm={performCancel}
+        onCancel={() => setConfirmCancelOpen(false)}
+      />
 
       {showCancel && (
         <button onClick={handleCancel} disabled={cancelling} className="cancel-order-btn">

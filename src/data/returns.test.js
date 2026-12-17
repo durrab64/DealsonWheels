@@ -4,6 +4,7 @@ import {
   pktReturnDeadline,
   getReturnEligibility,
   validateReturnDraft,
+  formatRefundAmount,
 } from './returns';
 
 // 2026-06-01 10:00 Pakistan time (UTC+5).
@@ -87,6 +88,19 @@ describe('getReturnEligibility', () => {
     expect(
       getReturnEligibility(deliveredOrder({ deliveredAt: 'not-a-time' })).reason
     ).toBe('missing-delivery-timestamp');
+  });
+});
+
+describe('formatRefundAmount', () => {
+  it('formats valid paisa amounts', () => {
+    expect(formatRefundAmount(29999)).toBe('Rs 299.99');
+    expect(formatRefundAmount(0)).toBe('Rs 0');
+  });
+
+  it('never invents an amount for malformed values', () => {
+    for (const bad of [undefined, null, 10.5, '100', NaN, Infinity, -1]) {
+      expect(formatRefundAmount(bad)).toBe('Amount unavailable');
+    }
   });
 });
 

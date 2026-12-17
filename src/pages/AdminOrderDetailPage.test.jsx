@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
@@ -27,6 +27,10 @@ vi.mock('firebase/firestore', () => ({
     if (holders.getDocError) return Promise.reject(holders.getDocError);
     return Promise.resolve(holders.getDocResult);
   },
+  collection: vi.fn(() => 'returnRequests'),
+  query: vi.fn((...args) => ({ args })),
+  where: vi.fn(() => 'where'),
+  getDocs: vi.fn(async () => ({ docs: [] })),
 }));
 
 vi.mock('firebase/functions', () => ({
@@ -43,6 +47,7 @@ vi.mock('../data/money', () => ({
   createMoney: (n) => ({ currency: 'PKR', amountMinor: n }),
 }));
 
+import { getDocs } from 'firebase/firestore';
 import AdminOrderDetailPage from './AdminOrderDetailPage';
 
 const renderPage = (orderId = 'order-1') =>
@@ -111,6 +116,29 @@ describe('AdminOrderDetailPage', () => {
     await waitFor(() => {
       expect(screen.getByText(/ORD-001/i)).toBeTruthy();
     });
+  });
+
+  it('shows the order return case summary and a link to the returns workflow', async () => {
+    getDocs.mockResolvedValueOnce({
+      docs: [
+        {
+          id: 'case-1',
+          data: () => ({
+            productName: 'Wheel A',
+            quantity: 2,
+            status: 'inspected',
+            inspection: { quantityReceived: 2 },
+          }),
+        },
+      ],
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByText(/Return Requests/i)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Wheel A')).toBeTruthy());
+    expect(screen.getByText('inspected')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /Open returns workflow/i }).getAttribute('href')
+    ).toBe('/admin/returns');
   });
 
   it('shows error when order not found', async () => {
@@ -247,12 +275,14 @@ describe('AdminOrderDetailPage', () => {
   });
 
   it('confirms COD collection with the trusted order total', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     holders.getDocResult = loadedOrder({ status: 'delivered' });
     renderPage();
     await waitFor(() => expect(screen.getByText(/ORD-001/i)).toBeTruthy());
 
     fireEvent.click(screen.getByRole('button', { name: /Confirm COD Collection/i }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/administrator attestation/i)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Confirm collection/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/Payment collection confirmed/i)).toBeTruthy();
@@ -264,17 +294,31 @@ describe('AdminOrderDetailPage', () => {
   });
 
   it('reports a failed COD collection', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     holders.getDocResult = loadedOrder({ status: 'delivered' });
     holders.callable = vi.fn().mockRejectedValue(new Error('Collection failed'));
     renderPage();
     await waitFor(() => expect(screen.getByText(/ORD-001/i)).toBeTruthy());
 
     fireEvent.click(screen.getByRole('button', { name: /Confirm COD Collection/i }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: /Confirm collection/i }));
 
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).toMatch(/Collection failed/i);
     });
+  });
+
+  it('cancelling the COD dialog performs no collection', async () => {
+    holders.getDocResult = loadedOrder({ status: 'delivered' });
+    renderPage();
+    await waitFor(() => expect(screen.getByText(/ORD-001/i)).toBeTruthy());
+
+    fireEvent.click(screen.getByRole('button', { name: /Confirm COD Collection/i }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(holders.callable).not.toHaveBeenCalled();
   });
 
   it('hides the COD collection action once collected', async () => {

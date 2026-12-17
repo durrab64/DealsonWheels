@@ -1,6 +1,18 @@
-import { screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { screen, configure } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { renderApp } from './test/renderApp'
+
+// Routes are code-split, so the first render of a route waits for its lazy
+// chunk. The default 1 s async timeout is too tight when the whole suite runs
+// in parallel; 5 s keeps every assertion unchanged.
+configure({ asyncUtilTimeout: 5000 })
+
+// These are full-application integration renders (all providers, router and
+// route tree). Evidence: each test takes ~1 s idle but 9+ s when the whole
+// suite runs in parallel, which exceeded the 5 s default and produced
+// unrelated timeouts. A targeted 15 s budget keeps the assertions unchanged;
+// it does not apply to other test files.
+vi.setConfig({ testTimeout: 15000 })
 
 // Mock IntersectionObserver for framer-motion animations
 globalThis.IntersectionObserver = class IntersectionObserver {

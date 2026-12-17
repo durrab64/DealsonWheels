@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Car, User, ArrowRight, Calendar, Gauge, CheckCircle, Star, ChevronDown } from 'lucide-react';
 import './TradePage.css';
 import { formatMoney } from '../data/money';
+import SafeImage from '../components/SafeImage';
 
 export default function TradePage() {
     const [formData, setFormData] = useState({
@@ -171,7 +172,7 @@ export default function TradePage() {
 
                         <div className="car-image-container">
                             <div className="car-image-wrapper">
-                                <img
+                                <SafeImage
                                     src="https://images.unsplash.com/photo-1619767886558-efdc259cde1a?w=800&q=80"
                                     alt="Toyota Raize 2020"
                                     className="car-image"

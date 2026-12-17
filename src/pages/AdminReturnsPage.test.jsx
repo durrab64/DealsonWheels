@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, cleanup, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
@@ -29,12 +29,15 @@ const mocks = vi.hoisted(() => ({
   failRefund: vi.fn(),
 }));
 
+const mockStartAfter = vi.hoisted(() => vi.fn());
+
 vi.mock('firebase/firestore', () => ({
   getFirestore: vi.fn(() => ({})),
   collection: vi.fn(() => 'returnRequests'),
   query: vi.fn((...args) => ({ args })),
   orderBy: vi.fn(() => 'orderBy'),
   limit: vi.fn(() => 'limit'),
+  startAfter: (...args) => mockStartAfter(...args),
   getDocs: (...args) => mocks.getDocs(...args),
 }));
 
@@ -48,6 +51,8 @@ vi.mock('../data/returns', () => ({
     verified: 'Verified - administrator confirmed customer receipt',
     failed: 'Failed - payment attempt failed',
   },
+  formatRefundAmount: (n) =>
+    Number.isSafeInteger(n) && n >= 0 ? `Rs ${n}` : 'Amount unavailable',
   resolveReturnRequest: (...args) => mocks.resolve(...args),
   receiveReturnRequest: (...args) => mocks.receive(...args),
   inspectReturnRequest: (...args) => mocks.inspect(...args),
@@ -93,8 +98,7 @@ describe('AdminReturnsPage', () => {
       fn.mockResolvedValue({});
     }
     mocks.getDocs.mockResolvedValue(snapshot([]));
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    vi.spyOn(window, 'prompt').mockReturnValue('');
+    mockStartAfter.mockReset();
   });
 
   afterEach(() => {
@@ -197,6 +201,27 @@ describe('AdminReturnsPage', () => {
     );
   });
 
+  it('paginates with a document cursor', async () => {
+    const many = Array.from({ length: 21 }, (_, i) =>
+      returnCase({ id: `c-${i}`, productName: `Wheel ${i}` })
+    );
+    mocks.getDocs
+      .mockResolvedValueOnce(snapshot(many))
+      .mockResolvedValueOnce(snapshot(many.slice(20)));
+    mockStartAfter.mockClear();
+
+    renderPage();
+    await waitFor(() => expect(screen.getByText('Wheel 0')).toBeTruthy());
+    // 21 docs returned: only 20 displayed, Next enabled.
+    expect(screen.queryByText('Wheel 20')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    await waitFor(() => expect(mockStartAfter).toHaveBeenCalledTimes(1));
+    expect(mockStartAfter.mock.calls[0][0].id).toBe('c-19');
+    await waitFor(() => expect(screen.getByText('Wheel 20')).toBeTruthy());
+    expect(screen.getByRole('button', { name: 'Next' }).disabled).toBe(true);
+  });
+
   it('does not present a resolved case as financially complete', async () => {
     mocks.getDocs.mockResolvedValue(snapshot([
       returnCase({
@@ -215,11 +240,16 @@ describe('AdminReturnsPage', () => {
     expect(screen.getAllByText(/Resolved \(administrative\)/).length).toBe(2);
   });
 
-  it('approves a request with the admin UID', async () => {
+  it('approves a request with the admin UID through the dialog', async () => {
     mocks.getDocs.mockResolvedValue(snapshot([returnCase()]));
     renderPage();
     await waitFor(() => expect(screen.getByText('Wheel A')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Approve return request/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+
     await waitFor(() =>
       expect(mocks.resolve).toHaveBeenCalledWith({
         caseId: 'case-1',
@@ -230,21 +260,31 @@ describe('AdminReturnsPage', () => {
     );
   });
 
-  it('requires a reason to reject', async () => {
-    vi.spyOn(window, 'prompt').mockReturnValue('  ');
+  it('requires a non-empty reason to reject', async () => {
     mocks.getDocs.mockResolvedValue(snapshot([returnCase()]));
     renderPage();
     await waitFor(() => expect(screen.getByText('Wheel A')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reject' }));
+
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/reason is required/i);
     expect(mocks.resolve).not.toHaveBeenCalled();
   });
 
   it('rejects with the provided reason', async () => {
-    vi.spyOn(window, 'prompt').mockReturnValue('Item not eligible');
     mocks.getDocs.mockResolvedValue(snapshot([returnCase()]));
     renderPage();
     await waitFor(() => expect(screen.getByText('Wheel A')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Reason'), {
+      target: { value: 'Item not eligible' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reject' }));
+
     await waitFor(() =>
       expect(mocks.resolve).toHaveBeenCalledWith({
         caseId: 'case-1',
@@ -255,12 +295,16 @@ describe('AdminReturnsPage', () => {
     );
   });
 
-  it('does not resolve when the approval confirmation is declined', async () => {
-    window.confirm.mockReturnValue(false);
+  it('does not resolve when the dialog is cancelled', async () => {
     mocks.getDocs.mockResolvedValue(snapshot([returnCase()]));
     renderPage();
     await waitFor(() => expect(screen.getByText('Wheel A')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(mocks.resolve).not.toHaveBeenCalled();
   });
 
@@ -269,6 +313,10 @@ describe('AdminReturnsPage', () => {
     renderPage();
     await waitFor(() => expect(screen.getByText('Wheel A')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Mark received' }));
+
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark received' }));
+
     await waitFor(() =>
       expect(mocks.receive).toHaveBeenCalledWith({ caseId: 'case-1', adminUid: 'admin-1' })
     );
@@ -291,12 +339,18 @@ describe('AdminReturnsPage', () => {
   });
 
   it('resolves an inspected case with the selected outcome', async () => {
-    vi.spyOn(window, 'prompt').mockReturnValue('Inspection complete');
     mocks.getDocs.mockResolvedValue(snapshot([returnCase({ status: 'inspected' })]));
     renderPage();
     await waitFor(() => expect(screen.getByText('Wheel A')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm resolution' }));
+
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Reason'), {
+      target: { value: 'Inspection complete' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Resolve' }));
+
     await waitFor(() =>
       expect(mocks.resolveCase).toHaveBeenCalledWith(expect.objectContaining({
         caseId: 'case-1',
@@ -313,6 +367,8 @@ describe('AdminReturnsPage', () => {
     renderPage();
     await waitFor(() => expect(screen.getByText('Wheel A')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toMatch(/permission-denied/)
     );

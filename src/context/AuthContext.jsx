@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { authProvider } from '../data/compose.js';
 import {
     loadCartItems,
@@ -188,6 +188,49 @@ export const AuthProvider = ({ children }) => {
         return unsubscribe;
     }, []);
 
+    /**
+     * Force-refresh the ID token and reconcile the admin claim.
+     *
+     * Custom claims live in the ID token, so a grant/revocation is not seen
+     * until the token refreshes. This reads the claim from the refreshed,
+     * verifiable token result - never from local/UI state - and on failure
+     * keeps the last known value (it never grants access).
+     *
+     * @returns {Promise<{ ok: boolean, admin?: boolean, reason?: string }>}
+     */
+    const refreshClaims = useCallback(async () => {
+        const current = authProvider.getCurrentUser();
+        if (!current || typeof current.getIdTokenResult !== 'function') {
+            return { ok: false, reason: 'no-user' };
+        }
+        try {
+            const tokenResult = await current.getIdTokenResult(true);
+            const isAdmin = tokenResult?.claims?.admin === true;
+            setUser((prev) =>
+                prev ? { ...prev, admin: isAdmin, token: { admin: isAdmin } } : prev
+            );
+            return { ok: true, admin: isAdmin };
+        } catch (err) {
+            // Keep the last known state; never upgrade access on failure.
+            return { ok: false, reason: err?.message || 'refresh-failed' };
+        }
+    }, []);
+
+    // Reconcile claims when the tab regains focus, throttled so a stale token
+    // is refreshed without a request on every focus. Server-side Rules and
+    // callables remain the authorization boundary.
+    const lastClaimRefreshRef = useRef(0);
+    useEffect(() => {
+        const handleFocus = () => {
+            const now = Date.now();
+            if (now - lastClaimRefreshRef.current < 5 * 60 * 1000) return;
+            lastClaimRefreshRef.current = now;
+            refreshClaims();
+        };
+        window.addEventListener('focus', handleFocus);
+        return () => window.removeEventListener('focus', handleFocus);
+    }, [refreshClaims]);
+
     const login = async (email, password) => {
         // Preserve the guest cart before Firebase changes identity.
         await preserveGuestCartBeforeIdentityChange();
@@ -297,6 +340,7 @@ export const AuthProvider = ({ children }) => {
         <AuthContext.Provider value={{
             user,
             isLoading,
+            refreshClaims,
             login,
             signup,
             resetPassword,

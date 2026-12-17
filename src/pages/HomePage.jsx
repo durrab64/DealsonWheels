@@ -5,41 +5,47 @@ import BuySell from '../components/BuySell';
 
 import { getCategory } from '../data/catalogRepository';
 
-const HomePage = () => {
-    const exterior = getCategory('exterior');
-    const interior = getCategory('interior');
-    const tech = getCategory('tech');
+const CATEGORY_KEYS = ['exterior', 'interior', 'tech'];
 
-    return (
-        <>
-            <Hero />
-            <div id="exterior">
-                <CategorySection
-                    title={exterior.title}
-                    items={exterior.items}
-                    id="exterior"
-                    type="exterior"
-                />
-            </div>
-            <div id="interior">
-                <CategorySection
-                    title={interior.title}
-                    items={interior.items}
-                    id="interior"
-                    type="interior"
-                />
-            </div>
-            <div id="tech">
-                <CategorySection
-                    title={tech.title}
-                    items={tech.items}
-                    id="tech"
-                    type="tech"
-                />
-            </div>
-            <BuySell />
-        </>
-    );
+/**
+ * Read a category without letting malformed provider data crash the page.
+ * Returns null when the category is missing, throws, or has no products.
+ */
+const readCategory = (type) => {
+  try {
+    const category = getCategory(type);
+    if (!category || !Array.isArray(category.items) || category.items.length === 0) {
+      return null;
+    }
+    return category;
+  } catch {
+    return null;
+  }
+};
+
+const HomePage = () => {
+  // Category-dependent sections are omitted when there is no usable data;
+  // Hero and BuySell always render.
+  const sections = CATEGORY_KEYS
+    .map((type) => ({ type, category: readCategory(type) }))
+    .filter(({ category }) => category !== null);
+
+  return (
+    <>
+      <Hero />
+      {sections.map(({ type, category }) => (
+        <div id={type} key={type}>
+          <CategorySection
+            title={category.title || type}
+            items={category.items}
+            id={type}
+            type={type}
+          />
+        </div>
+      ))}
+      <BuySell />
+    </>
+  );
 };
 
 export default HomePage;

@@ -14,6 +14,8 @@
  *   promise - OD-5/OD-8).
  */
 
+import { createMoney, formatMoney } from './money.js';
+
 export const RETURN_REASONS = ['incorrect', 'damaged', 'defective'];
 export const RETURN_RESOLUTIONS = ['refund', 'replacement'];
 export const RETURN_WINDOW_DAYS = 7;
@@ -56,6 +58,15 @@ export const REFUND_STATUS_LABELS = {
     verified: 'Verified - administrator confirmed customer receipt',
     failed: 'Failed - payment attempt failed',
 };
+
+/**
+ * Format a stored paisa amount safely. Malformed or missing historical values
+ * render as unavailable instead of crashing the UI or inventing a number.
+ */
+export const formatRefundAmount = (amountMinor) =>
+    Number.isSafeInteger(amountMinor) && amountMinor >= 0
+        ? formatMoney(createMoney(amountMinor))
+        : 'Amount unavailable';
 
 /** Convert a Firestore Timestamp, Date, number or {seconds} to milliseconds. */
 export const toMillis = (value) => {

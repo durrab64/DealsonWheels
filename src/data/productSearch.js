@@ -21,14 +21,19 @@ const getCategory = (type) => categories[type];
  * @param {string} query - Search query (case-insensitive, trimmed)
  * @param {number|{ limit?: number, managedProducts?: Array<object> }} [options]
  *   Either a numeric limit (backwards compatible) or an options object with
- *   `limit` and Firestore-managed products (CP12).
+ *   `limit` and Firestore-managed products (CP12). Without a limit every
+ *   matching product is returned; the navbar dropdown passes its own small
+ *   limit and the full results page paginates.
  * @returns {Array<object>} Search results with product and category info
  */
-export const searchProducts = (query, options = 20) => {
+export const searchProducts = (query, options = {}) => {
   const { limit, managedProducts } =
     typeof options === 'number'
       ? { limit: options, managedProducts: [] }
-      : { limit: options?.limit ?? 20, managedProducts: options?.managedProducts ?? [] };
+      : {
+          limit: Number.isInteger(options?.limit) && options.limit > 0 ? options.limit : Infinity,
+          managedProducts: options?.managedProducts ?? [],
+        };
 
   const lowerQuery = (query || '').toLowerCase().trim();
 

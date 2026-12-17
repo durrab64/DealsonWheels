@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getFirestore, doc, getDoc } from 'firebase/firestore';
+import { getFirestore, doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { app } from '../firebase/config.js';
 import { formatMoney, createMoney } from '../data/money';
 import { nextAdminStatuses, statusLabel, transitionRequiresReason } from '../data/orderStatus';
 import { updateOrderStatus, confirmPaymentCollection } from '../data/orderService';
+import ConfirmDialog from '../components/ConfirmDialog';
 import './AdminOrderDetailPage.css';
 
 const db = getFirestore(app);
@@ -20,8 +21,11 @@ const AdminOrderDetailPage = () => {
   const [actionPending, setActionPending] = useState(false);
   const [actionError, setActionError] = useState(null);
   const [actionSuccess, setActionSuccess] = useState(null);
+  const [returnCases, setReturnCases] = useState([]);
+  const [returnsError, setReturnsError] = useState(null);
   const [newStatus, setNewStatus] = useState('');
   const [reason, setReason] = useState('');
+  const [confirmPaymentOpen, setConfirmPaymentOpen] = useState(false);
 
   const isAdmin = user?.admin === true || user?.token?.admin === true;
 
@@ -33,6 +37,25 @@ const AdminOrderDetailPage = () => {
     fetchOrder();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, isAdmin, orderId]);
+
+  // Read-only return-case summary for this order (admin only; rules enforce).
+  useEffect(() => {
+    if (!order || !isAdmin) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const snap = await getDocs(
+          query(collection(db, 'returnRequests'), where('orderId', '==', order.id))
+        );
+        if (!cancelled) {
+          setReturnCases(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        }
+      } catch (err) {
+        if (!cancelled) setReturnsError(err.message || 'Failed to load return cases');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [order, isAdmin]);
 
   const fetchOrder = async () => {
     setLoading(true);
@@ -73,15 +96,19 @@ const AdminOrderDetailPage = () => {
     }
   };
 
-  const handleConfirmPayment = async () => {
+  const handleConfirmPayment = () => {
     if (actionPending) return;
-    if (!window.confirm(`Confirm COD collection of ${formatMoney(createMoney(order.totalMinor))}?`)) return;
+    setConfirmPaymentOpen(true);
+  };
+
+  const performConfirmPayment = async () => {
     setActionPending(true);
     setActionError(null);
     setActionSuccess(null);
     try {
       await confirmPaymentCollection({ orderId, amountMinor: order.totalMinor });
       setActionSuccess('Payment collection confirmed');
+      setConfirmPaymentOpen(false);
       await fetchOrder();
     } catch (err) {
       setActionError(err?.message || 'Payment confirmation failed');
@@ -174,6 +201,16 @@ const AdminOrderDetailPage = () => {
       {actionError && <div className="action-error" role="alert">{actionError}</div>}
       {actionSuccess && <div className="action-success" role="status">{actionSuccess}</div>}
 
+      <ConfirmDialog
+        open={confirmPaymentOpen}
+        title="Confirm COD collection"
+        message={`Record ${formatMoney(createMoney(order.totalMinor))} as collected? This is an administrator attestation, not bank verification.`}
+        confirmLabel="Confirm collection"
+        busy={actionPending}
+        onConfirm={performConfirmPayment}
+        onCancel={() => setConfirmPaymentOpen(false)}
+      />
+
       <div className="order-section">
         <h2>Status</h2>
         <p>Current: <strong>{statusLabel(order.status)}</strong> ({order.status})</p>
@@ -247,6 +284,44 @@ const AdminOrderDetailPage = () => {
         )}
         <p>Collected at: {order.paymentCollectedAt?.toDate?.()?.toLocaleString() || '—'}</p>
         <p>Collected by: {order.paymentCollectedBy || '—'}</p>
+      </div>
+
+      <div className="order-section">
+        <h2>Return Requests</h2>
+        <p>
+          <Link to="/admin/returns" className="link-btn">
+            Open returns workflow
+          </Link>
+        </p>
+        {returnsError && <p className="error" role="alert">{returnsError}</p>}
+        {returnCases.length === 0 ? (
+          <p>No return requests for this order.</p>
+        ) : (
+          <div className="table-scroll">
+            <table className="orders-table">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Requested</th>
+                  <th>Inspected</th>
+                  <th>Status</th>
+                  <th>Outcome</th>
+                </tr>
+              </thead>
+              <tbody>
+                {returnCases.map((returnCase) => (
+                  <tr key={returnCase.id}>
+                    <td>{returnCase.productName}</td>
+                    <td>{returnCase.quantity}</td>
+                    <td>{returnCase.inspection?.quantityReceived ?? '—'}</td>
+                    <td>{returnCase.status}</td>
+                    <td>{returnCase.resolution?.type || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <div className="order-section">

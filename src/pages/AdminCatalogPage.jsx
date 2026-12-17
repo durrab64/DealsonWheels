@@ -6,6 +6,7 @@ import { productsById as staticProductsById } from '../data/catalog/products';
 import { invalidateManagedProductsCache } from '../data/providers/catalog/managedProvider';
 import { filterAdminProducts, paginate, ADMIN_PAGE_SIZE } from '../data/adminCatalogFilters';
 import SafeImage from '../components/SafeImage';
+import ConfirmDialog from '../components/ConfirmDialog';
 import './AdminCatalogPage.css';
 
 const db = getFirestore(app);
@@ -38,6 +39,8 @@ const AdminCatalogPage = () => {
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Client-side filter + pagination (CP13).
   const filtered = filterAdminProducts(products, search);
@@ -137,14 +140,22 @@ const AdminCatalogPage = () => {
     setFormError(null);
   };
 
-  const handleDelete = async (productId) => {
-    if (!window.confirm(`Delete product ${productId}? This cannot be undone.`)) return;
+  const handleDelete = (productId) => {
+    setDeleteTarget(productId);
+  };
+
+  const performDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
     try {
-      await deleteDoc(doc(db, 'products', productId));
+      await deleteDoc(doc(db, 'products', deleteTarget));
       invalidateManagedProductsCache();
+      setDeleteTarget(null);
       await fetchProducts();
     } catch (err) {
       setError(err.message || 'Failed to delete product');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -194,7 +205,7 @@ const AdminCatalogPage = () => {
     return (
       <div className="admin-catalog-page">
         <h1>Admin Catalog</h1>
-        <p className="error">{error}</p>
+        <p className="error" role="alert">{error}</p>
         <button onClick={fetchProducts}>Retry</button>
       </div>
     );
@@ -332,6 +343,17 @@ const AdminCatalogPage = () => {
         </nav>
         </>
       )}
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete product?"
+        message={deleteTarget ? `Product ${deleteTarget} will be permanently removed from the managed catalog. This cannot be undone.` : ''}
+        confirmLabel="Delete"
+        danger
+        busy={deleting}
+        onConfirm={performDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 };

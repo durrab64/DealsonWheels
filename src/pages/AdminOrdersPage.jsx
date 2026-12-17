@@ -1,11 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getFirestore, collection, query, orderBy, getDocs, where, limit, startAfter } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../firebase/config.js';
 import { formatMoney, createMoney } from '../data/money';
-import { ORDER_STATUSES, nextAdminStatuses, statusLabel } from '../data/orderStatus';
+import { ORDER_STATUSES, nextAdminStatuses, statusLabel, transitionRequiresReason } from '../data/orderStatus';
+import useDialogA11y from '../hooks/useDialogA11y';
 import './AdminOrdersPage.css';
 
 const db = getFirestore(app);
@@ -29,6 +30,25 @@ const AdminOrdersPage = () => {
   const [pageCursors, setPageCursors] = useState([null]);
   const [lastDoc, setLastDoc] = useState(null);
   const [hasMore, setHasMore] = useState(false);
+  // Reason-required transition dialog (DR-01 / P3-CP12.1).
+  const [reasonDialog, setReasonDialog] = useState(null);
+  const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState(null);
+  const reasonInputRef = useRef(null);
+
+  const closeReasonDialog = () => {
+    setReasonDialog(null);
+    setReason('');
+    setReasonError(null);
+  };
+
+  const reasonDialogRef = useDialogA11y(
+    Boolean(reasonDialog),
+    () => {
+      if (updating === null) closeReasonDialog();
+    },
+    { initialFocusRef: reasonInputRef }
+  );
 
   const isAdmin = user?.admin === true || user?.token?.admin === true;
 
@@ -83,17 +103,46 @@ const AdminOrdersPage = () => {
     loadPage(nextCursors[nextCursors.length - 1]);
   };
 
-  const handleStatusUpdate = async (orderId, newStatus) => {
+  const handleStatusUpdate = async (orderId, newStatus, reasonText = '') => {
+    if (updating) return; // duplicate submission guard
     setUpdating(orderId);
     try {
       const callable = httpsCallable(functions, 'updateOrderStatus');
-      await callable({ orderId, newStatus });
+      await callable(
+        reasonText ? { orderId, newStatus, reason: reasonText } : { orderId, newStatus }
+      );
+      closeReasonDialog();
       await loadPage(currentCursor);
     } catch (err) {
+      // Backend rejections stay visible to the admin.
       setError(err?.message || 'Status update failed');
     } finally {
       setUpdating(null);
     }
+  };
+
+  const requestStatusUpdate = (order, newStatus) => {
+    if (transitionRequiresReason(order.status, newStatus)) {
+      setReason('');
+      setReasonError(null);
+      setReasonDialog({
+        orderId: order.id,
+        orderRef: order.orderId,
+        fromStatus: order.status,
+        newStatus,
+      });
+      return;
+    }
+    handleStatusUpdate(order.id, newStatus);
+  };
+
+  const confirmReasonTransition = () => {
+    const trimmed = reason.trim();
+    if (!trimmed) {
+      setReasonError('A reason is required for this status change.');
+      return;
+    }
+    handleStatusUpdate(reasonDialog.orderId, reasonDialog.newStatus, trimmed);
   };
 
   // Wait for Firebase Auth to resolve before deciding admin access; a
@@ -250,7 +299,7 @@ const AdminOrdersPage = () => {
                       value=""
                       aria-label={`Update status for ${order.orderId}`}
                       onChange={(e) => {
-                        if (e.target.value) handleStatusUpdate(order.id, e.target.value);
+                        if (e.target.value) requestStatusUpdate(order, e.target.value);
                       }}
                       disabled={updating === order.id}
                     >
@@ -289,6 +338,56 @@ const AdminOrdersPage = () => {
           </span>
         )}
       </nav>
+
+      {reasonDialog && (
+        <div className="reason-dialog-backdrop">
+          <div
+            className="reason-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reason-dialog-title"
+            ref={reasonDialogRef}
+          >
+            <h2 id="reason-dialog-title">Reason required</h2>
+            <p className="text-zinc-400 text-sm">
+              A reason is required to change {reasonDialog.orderRef} to
+              {' '}{statusLabel(reasonDialog.newStatus)}.
+            </p>
+            <label htmlFor="transition-reason">Reason</label>
+            <textarea
+              id="transition-reason"
+              ref={reasonInputRef}
+              value={reason}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setReasonError(null);
+              }}
+              rows={3}
+              maxLength={500}
+              disabled={updating !== null}
+            />
+            {reasonError && (
+              <p className="error" role="alert">{reasonError}</p>
+            )}
+            <div className="form-actions">
+              <button
+                type="button"
+                onClick={confirmReasonTransition}
+                disabled={updating !== null}
+              >
+                {updating !== null ? 'Updating...' : 'Confirm'}
+              </button>
+              <button
+                type="button"
+                onClick={closeReasonDialog}
+                disabled={updating !== null}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

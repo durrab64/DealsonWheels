@@ -27,13 +27,13 @@ export default defineConfig([
     },
   },
   {
-    files: ['scripts/**/*.js'],
+    files: ['scripts/**/*.js', 'scripts/**/*.mjs'],
     languageOptions: {
       ecmaVersion: 2020,
       globals: globals.node,
       parserOptions: {
         ecmaVersion: 'latest',
-        sourceType: 'commonjs',
+        sourceType: 'module',
       },
     },
   },

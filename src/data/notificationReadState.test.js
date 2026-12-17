@@ -7,6 +7,7 @@ import {
   markRead,
   markAllRead,
   clearReadIds,
+  isNotificationRead,
 } from './notificationReadState';
 
 describe('notificationReadState', () => {
@@ -67,6 +68,38 @@ describe('notificationReadState', () => {
     markRead('a');
     clearReadIds();
     expect(localStorage.getItem(READ_STATE_KEY)).toBeNull();
+  });
+
+  describe('legacy read-state compatibility', () => {
+    it('recognizes an exact history-event ID', () => {
+      const ids = new Set(['case-1:history:e1']);
+      expect(isNotificationRead(ids, { id: 'case-1:history:e1' })).toBe(true);
+    });
+
+    it('recognizes a legacy status-based mark through legacyId', () => {
+      const ids = new Set(['case-1:case:resolved']);
+      expect(
+        isNotificationRead(ids, { id: 'case-1:history:e5', legacyId: 'case-1:case:resolved' })
+      ).toBe(true);
+      const refundIds = new Set(['case-1:refund:paid']);
+      expect(
+        isNotificationRead(refundIds, { id: 'case-1:refund-history:r2', legacyId: 'case-1:refund:paid' })
+      ).toBe(true);
+    });
+
+    it('does not mark unrelated events as read', () => {
+      const ids = new Set(['case-1:case:resolved']);
+      expect(
+        isNotificationRead(ids, { id: 'case-1:history:e1', legacyId: 'case-1:case:approved' })
+      ).toBe(false);
+      expect(isNotificationRead(ids, { id: 'case-1:history:e1' })).toBe(false);
+    });
+
+    it('handles missing or invalid inputs', () => {
+      expect(isNotificationRead(null, { id: 'x' })).toBe(false);
+      expect(isNotificationRead(new Set(), null)).toBe(false);
+      expect(isNotificationRead(new Set(), { id: 'x', legacyId: null })).toBe(false);
+    });
   });
 
   describe('storage failures', () => {

@@ -6,6 +6,7 @@ import { useCart } from '../context/CartContext';
 import { formatMoney } from '../data/money';
 import useDialogA11y from '../hooks/useDialogA11y';
 import GuestCartRecovery from './GuestCartRecovery';
+import SafeImage from './SafeImage';
 
 const CartDrawer = () => {
     const {
@@ -100,9 +101,10 @@ const CartDrawer = () => {
                                 cartItems.map((item) => (
                                     <div key={item.id} className="cart-drawer-item flex gap-4 bg-white/5 p-4 rounded-xl border border-white/5">
                                         <div className="w-20 h-20 bg-black rounded-lg overflow-hidden flex-shrink-0 border border-white/10">
-                                            <img
+                                            <SafeImage
                                                 src={item.image}
                                                 alt={item.name}
+                                                fallbackIconSize={20}
                                                 className="w-full h-full object-cover"
                                             />
                                         </div>

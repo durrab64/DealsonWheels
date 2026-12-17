@@ -6,6 +6,7 @@ import {
   RETURN_STATUS_LABELS,
   RETURN_RESOLUTION_LABELS,
   REFUND_STATUS_LABELS,
+  formatRefundAmount,
   REASON_LABELS,
   RESOLUTION_LABELS,
   getReturnEligibility,
@@ -164,6 +165,15 @@ const ReturnRequestSection = ({ order, user }) => {
 
       {casesError && <p className="error" role="alert">{casesError}</p>}
       {casesLoading && <p className="text-zinc-400 text-sm">Loading your return requests...</p>}
+      {!casesLoading && (
+        <button
+          type="button"
+          className="return-refresh-btn"
+          onClick={() => setReloadToken((n) => n + 1)}
+        >
+          Refresh return status
+        </button>
+      )}
 
       {cases.length > 0 && (
         <ul className="return-case-list">
@@ -192,7 +202,7 @@ const ReturnRequestSection = ({ order, user }) => {
                   ) : refundStatuses[c.id] === 'none' ? (
                     'No refund record yet.'
                   ) : (
-                    `${REFUND_STATUS_LABELS[refundStatuses[c.id].status] || refundStatuses[c.id].status} - ${formatMoney(createMoney(refundStatuses[c.id].approvedAmountMinor))}`
+                    `${REFUND_STATUS_LABELS[refundStatuses[c.id].status] || refundStatuses[c.id].status} - ${formatRefundAmount(refundStatuses[c.id].approvedAmountMinor)}`
                   )}
                 </span>
               )}

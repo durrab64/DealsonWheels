@@ -205,6 +205,32 @@ const SearchResults = ({ results, isOpen, onClose, searchQuery }) => {
                                     </motion.div>
                                 ))}
                             </div>
+
+                            {/* Full results page: the dropdown is capped at 20. */}
+                            <div style={{
+                                padding: '12px 20px',
+                                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                            }}>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        navigate(`/search?q=${encodeURIComponent(searchQuery)}`);
+                                        onClose();
+                                    }}
+                                    style={{
+                                        width: '100%',
+                                        background: 'transparent',
+                                        border: '1px solid rgba(255, 255, 255, 0.15)',
+                                        borderRadius: '8px',
+                                        color: '#ffffff',
+                                        padding: '10px 12px',
+                                        cursor: 'pointer',
+                                        fontWeight: 600,
+                                    }}
+                                >
+                                    View all results for &quot;{searchQuery}&quot;
+                                </button>
+                            </div>
                         </div>
                     )}
                 </motion.div>

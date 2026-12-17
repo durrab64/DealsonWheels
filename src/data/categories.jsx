@@ -102,7 +102,7 @@ export const categories = {
                 id: "audio",
                 name: "Car Audio Systems",
                 icon: Speaker,
-                image: "/images/audio/car_audio_system_pro_kit_1.png",
+                image: "/images/audio/car_audio_system_pro_kit_1.webp",
                 description: "Subwoofers, amplifiers, and component speakers."
             },
             {
@@ -116,7 +116,7 @@ export const categories = {
                 id: "dashcams",
                 name: "Dash Cams & Security",
                 icon: Shield,
-                image: "/images/dashcams/dashcam_pro_kit_1.png",
+                image: "/images/dashcams/dashcam_pro_kit_1.webp",
                 description: "4K dash cams, GPS trackers, and alarm systems."
             },
             {

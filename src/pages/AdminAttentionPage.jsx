@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getFirestore, collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
+import { getFirestore, collection, query, orderBy, limit, getDocs, doc, getDoc } from 'firebase/firestore';
 import { app } from '../firebase/config.js';
 import { statusLabel } from '../data/orderStatus';
 import './NotificationsPage.css';
@@ -20,6 +20,8 @@ const ATTENTION_LIMIT = 100;
 const AdminAttentionPage = () => {
   const { user, isLoading } = useAuth();
   const [orders, setOrders] = useState([]);
+  const [returnCases, setReturnCases] = useState([]);
+  const [refundsByCase, setRefundsByCase] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -40,6 +42,31 @@ const AdminAttentionPage = () => {
         );
         if (!cancelled) {
           setOrders(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        }
+
+        // Return cases (admin-readable) and their refund records.
+        const caseSnap = await getDocs(
+          query(
+            collection(db, 'returnRequests'),
+            orderBy('requestedAt', 'desc'),
+            limit(ATTENTION_LIMIT)
+          )
+        );
+        const cases = caseSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const refunds = {};
+        await Promise.all(
+          cases
+            .filter((c) => c.status === 'resolved')
+            .map(async (c) => {
+              const refundSnap = await getDoc(
+                doc(db, 'returnRequests', c.id, 'refunds', c.id)
+              );
+              if (refundSnap.exists()) refunds[c.id] = refundSnap.data();
+            })
+        );
+        if (!cancelled) {
+          setReturnCases(cases);
+          setRefundsByCase(refunds);
         }
       } catch (err) {
         if (!cancelled) setError(err.message || 'Failed to load orders');
@@ -104,21 +131,64 @@ const AdminAttentionPage = () => {
   const sections = [
     {
       key: 'review',
+      kind: 'order',
       title: 'Orders awaiting review',
       items: awaitingReview,
       hint: 'Confirm or reject these orders.',
     },
     {
       key: 'failed',
+      kind: 'order',
       title: 'Delivery failures requiring resolution',
       items: deliveryFailures,
       hint: 'Retry or cancel after contacting the customer.',
     },
     {
       key: 'cod',
+      kind: 'order',
       title: 'Delivered orders awaiting COD collection',
       items: codPending,
       hint: 'Confirm cash collection before completing the order.',
+    },
+    {
+      key: 'return-review',
+      kind: 'case',
+      title: 'Return requests awaiting review',
+      items: returnCases.filter((c) => c.status === 'requested'),
+      hint: 'Approve or reject on the returns page.',
+    },
+    {
+      key: 'return-approved',
+      kind: 'case',
+      title: 'Approved returns awaiting receipt/inspection',
+      items: returnCases.filter((c) => c.status === 'approved'),
+      hint: 'Mark received when the goods arrive, then inspect.',
+    },
+    {
+      key: 'return-inspected',
+      kind: 'case',
+      title: 'Inspected cases awaiting resolution',
+      items: returnCases.filter((c) => c.status === 'inspected'),
+      hint: 'Record the administrative outcome.',
+    },
+    {
+      key: 'refund-pending',
+      kind: 'case',
+      title: 'Refunds pending payment recording',
+      items: returnCases.filter(
+        (c) =>
+          c.status === 'resolved' &&
+          c.resolution?.type === 'refund_due' &&
+          (!refundsByCase[c.id] || refundsByCase[c.id].status === 'pending')
+      ),
+      hint: 'Record the manual payment as sent (administrator attestation).',
+    },
+    {
+      key: 'refund-verify',
+      kind: 'case',
+      title: 'Refunds recorded as sent - awaiting receipt confirmation',
+      items: returnCases.filter((c) => refundsByCase[c.id]?.status === 'paid'),
+      hint: 'Confirm only after the customer confirms receipt. This is an administrator attestation, not bank verification.',
     },
   ];
 
@@ -136,13 +206,27 @@ const AdminAttentionPage = () => {
     </li>
   );
 
+  const renderCase = (returnCase) => (
+    <li key={returnCase.id}>
+      <Link to="/admin/returns" className="notification-link">
+        {returnCase.productName || returnCase.productId}
+      </Link>
+      {' - '}
+      {returnCase.status}
+      {returnCase.resolution?.type
+        ? ` - ${returnCase.resolution.type.replace(/_/g, ' ')}`
+        : ''}
+    </li>
+  );
+
   return (
     <div className="attention-page">
       <h1>Needs Attention</h1>
       <p className="notifications-note">
-        Attention snapshot only: this page examines the latest {ATTENTION_LIMIT} orders,
-        so older unresolved orders may not appear here. It is not a complete
-        outstanding-orders report. Read-only - no actions are performed here.
+        Attention snapshot only: this page examines the latest {ATTENTION_LIMIT}
+        orders and return requests, so older unresolved items may not appear
+        here. It is not a complete outstanding-work report. Read-only - no
+        actions are performed here.
       </p>
 
       {total === 0 ? (
@@ -155,7 +239,11 @@ const AdminAttentionPage = () => {
             {section.items.length === 0 ? (
               <p>None.</p>
             ) : (
-              <ul className="attention-list">{section.items.map(renderOrder)}</ul>
+              <ul className="attention-list">
+                {section.items.map((item) =>
+                  section.kind === 'case' ? renderCase(item) : renderOrder(item)
+                )}
+              </ul>
             )}
           </section>
         ))

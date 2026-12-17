@@ -81,6 +81,28 @@ export const markAllRead = (eventIds) => {
     return ids;
 };
 
+/**
+ * Whether a notification is read, honouring legacy status-based read marks.
+ *
+ * Before P3-CP6.1.2 notifications used `${caseId}:case:<status>` and
+ * `${caseId}:refund:<status>`. A history-derived notification carries a
+ * `legacyId` only when its status is unambiguous, so an old mark maps to
+ * exactly the event it represented - never to earlier events.
+ *
+ * @param {Set<string>} readIds
+ * @param {{ id: string, legacyId?: string | null }} notification
+ * @returns {boolean}
+ */
+export const isNotificationRead = (readIds, notification) => {
+    if (!readIds || !notification || typeof notification.id !== 'string') return false;
+    if (readIds.has(notification.id)) return true;
+    return Boolean(
+        typeof notification.legacyId === 'string' &&
+        notification.legacyId &&
+        readIds.has(notification.legacyId)
+    );
+};
+
 export const clearReadIds = () => {
     try {
         localStorage.removeItem(READ_STATE_KEY);

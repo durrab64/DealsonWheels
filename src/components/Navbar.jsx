@@ -140,7 +140,8 @@ const Navbar = () => {
       setSearchResults([]);
       return;
     }
-    setSearchResults(searchProducts(trimmed, { managedProducts }));
+    // The dropdown stays compact; the full results page shows every match.
+    setSearchResults(searchProducts(trimmed, { managedProducts, limit: 20 }));
   };
 
   // Close search results when clicking outside

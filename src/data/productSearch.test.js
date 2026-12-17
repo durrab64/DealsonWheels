@@ -52,9 +52,12 @@ describe('Product search', () => {
     expect(results.every(r => Number.isInteger(r.price))).toBe(true);
   });
 
-  it('limits results to 20 by default', () => {
-    const results = searchProducts('a'); // broad query
-    expect(results.length).toBeLessThanOrEqual(20);
+  it('returns every match by default (no artificial 20 cap)', () => {
+    const all = searchProducts('a'); // broad query
+    expect(all.length).toBeGreaterThan(20);
+    // Explicit limits still work for compact surfaces (navbar dropdown).
+    expect(searchProducts('a', { limit: 20 })).toHaveLength(20);
+    expect(searchProducts('a', 20)).toHaveLength(20);
   });
 
   it('respects custom limit', () => {

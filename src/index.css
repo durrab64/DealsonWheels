@@ -415,6 +415,8 @@ button {
 .hero-bg {
   position: absolute;
   inset: 0;
+  /* Fallback when the external hero image cannot load. */
+  background-color: #0a0a0a;
   background-size: cover;
   background-position: center;
   opacity: 0.6;
@@ -1060,6 +1062,8 @@ button {
 .category-hero-bg {
   position: absolute;
   inset: 0;
+  /* Fallback when the category image cannot load. */
+  background-color: #0a0a0a;
   background-size: cover;
   background-position: center;
   opacity: 0.6;

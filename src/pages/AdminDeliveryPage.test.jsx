@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, cleanup, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
@@ -140,13 +140,16 @@ describe('AdminDeliveryPage', () => {
   });
 
   it('does not activate when the confirmation is declined', async () => {
-    window.confirm.mockReturnValue(false);
     renderPage();
     await waitFor(() => expect(screen.getByText(/Not configured/i)).toBeTruthy());
     fireEvent.change(screen.getByLabelText(/Flat delivery fee/i), { target: { value: '250' } });
     fireEvent.click(screen.getByRole('button', { name: /Add city/i }));
     fireEvent.change(screen.getByLabelText(/^City$/i), { target: { value: 'Lahore' } });
     fireEvent.click(screen.getByRole('button', { name: /Activate delivery/i }));
+
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
     expect(svc.save).not.toHaveBeenCalled();
   });
 
@@ -157,6 +160,10 @@ describe('AdminDeliveryPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add city/i }));
     fireEvent.change(screen.getByLabelText(/^City$/i), { target: { value: 'Lahore' } });
     fireEvent.click(screen.getByRole('button', { name: /Activate delivery/i }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Customers will be charged/i)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Activate' }));
 
     await waitFor(() => expect(svc.save).toHaveBeenCalledTimes(1));
     const [draft, uid] = svc.save.mock.calls[0];

@@ -2,11 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCustomerOrders } from '../hooks/useCustomerOrders';
+import { useCustomerReturns } from '../hooks/useCustomerReturns';
 import { deriveNotifications } from '../data/orderNotifications';
 import {
   loadReadIds,
   markRead,
   markAllRead,
+  isNotificationRead,
 } from '../data/notificationReadState';
 import './NotificationsPage.css';
 
@@ -16,6 +18,14 @@ const formatWhen = (millis) =>
 const NotificationsPage = () => {
   const { user, openLogin } = useAuth();
   const { orders, loading, error } = useCustomerOrders();
+  const uidForReturns = user?.uid || user?.id || null;
+  const {
+    cases: returnCases,
+    refundsByCase,
+    caseHistoryByCase,
+    refundHistoryByCase,
+    historyErrors,
+  } = useCustomerReturns(uidForReturns);
 
   // Device-local read state, tagged with the identity it belongs to. When the
   // signed-in account changes the state is adjusted during render (the React
@@ -31,8 +41,19 @@ const NotificationsPage = () => {
   const readIds = readState.ids;
   const updateReadIds = (ids) => setReadState({ userId, ids });
 
-  const notifications = useMemo(() => deriveNotifications(orders), [orders]);
-  const unreadCount = notifications.filter((n) => !readIds.has(n.id)).length;
+  const hasHistoryErrors = Object.keys(historyErrors || {}).length > 0;
+
+  const notifications = useMemo(
+    () =>
+      deriveNotifications(orders, {
+        returnCases,
+        refundsByCase,
+        caseHistoryByCase,
+        refundHistoryByCase,
+      }),
+    [orders, returnCases, refundsByCase, caseHistoryByCase, refundHistoryByCase]
+  );
+  const unreadCount = notifications.filter((n) => !isNotificationRead(readIds, n)).length;
 
   if (!user) {
     return (
@@ -74,6 +95,13 @@ const NotificationsPage = () => {
         devices. Notifications are derived from your order records.
       </p>
 
+      {hasHistoryErrors && (
+        <p className="text-amber-400 text-sm" role="status">
+          Some return or refund history could not be loaded, so this list may be
+          incomplete.
+        </p>
+      )}
+
       {notifications.length === 0 ? (
         <p>No notifications yet. Order updates will appear here.</p>
       ) : (
@@ -86,7 +114,7 @@ const NotificationsPage = () => {
           </div>
           <ul className="notification-list">
             {notifications.map((n) => {
-              const isRead = readIds.has(n.id);
+              const isRead = isNotificationRead(readIds, n);
               return (
                 <li
                   key={n.id}

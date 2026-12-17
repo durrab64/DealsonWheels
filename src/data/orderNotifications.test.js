@@ -153,6 +153,140 @@ describe('deriveNotifications', () => {
     expect(result[1].atMillis).toBeNull();
   });
 
+  describe('durable return/refund history', () => {
+    const historyCase = () => ({
+      id: 'case-1',
+      orderId: 'order-1',
+      productName: 'Wheel A',
+      status: 'resolved',
+      resolution: { type: 'refund_due' },
+    });
+
+    const caseHistory = ['requested', 'approved', 'received', 'inspected', 'resolved']
+      .map((toStatus, i) => ({
+        id: `e${i}`,
+        action: toStatus === 'requested' ? 'pending' : toStatus,
+        fromStatus: i === 0 ? 'none' : ['requested', 'approved', 'received', 'inspected'][i - 1],
+        toStatus,
+        at: ts(1000 + i),
+      }));
+
+    it('keeps every case transition after later transitions', () => {
+      const result = deriveNotifications([], {
+        returnCases: [historyCase()],
+        caseHistoryByCase: { 'case-1': caseHistory },
+      });
+      expect(result).toHaveLength(5);
+      expect(result.map((n) => n.id).sort()).toEqual(
+        ['case-1:history:e0', 'case-1:history:e1', 'case-1:history:e2', 'case-1:history:e3', 'case-1:history:e4']
+      );
+      // Newest first
+      expect(result[0].id).toBe('case-1:history:e4');
+      expect(result.some((n) => /approved/i.test(n.message))).toBe(true);
+      expect(result.some((n) => /received/i.test(n.message))).toBe(true);
+    });
+
+    it('derives the full refund sequence from refund history', () => {
+      const refundHistory = ['pending', 'paid', 'verified'].map((toStatus, i) => ({
+        id: `r${i}`,
+        action: toStatus,
+        fromStatus: i === 0 ? 'none' : ['pending', 'paid'][i - 1],
+        toStatus,
+        at: ts(2000 + i),
+      }));
+      const result = deriveNotifications([], {
+        returnCases: [historyCase()],
+        caseHistoryByCase: { 'case-1': caseHistory },
+        refundsByCase: { 'case-1': { status: 'verified', approvedAmountMinor: 29999 } },
+        refundHistoryByCase: { 'case-1': refundHistory },
+      });
+      const refunds = result.filter((n) => n.id.startsWith('case-1:refund-history:'));
+      expect(refunds).toHaveLength(3);
+      expect(refunds.map((n) => n.id).sort()).toEqual(
+        ['case-1:refund-history:r0', 'case-1:refund-history:r1', 'case-1:refund-history:r2']
+      );
+      expect(refunds.some((n) => /not been sent/i.test(n.message))).toBe(true);
+      expect(refunds.some((n) => /receipt is not yet confirmed/i.test(n.message))).toBe(true);
+      expect(refunds.some((n) => /receipt was confirmed/i.test(n.message))).toBe(true);
+      // No bank/wallet details in any message.
+      const text = result.map((n) => n.message).join(' ');
+      expect(text).not.toMatch(/bank_transfer|mobile_wallet|\*\*\*\*/);
+    });
+
+    it('keeps the failed refund path', () => {
+      const result = deriveNotifications([], {
+        returnCases: [historyCase()],
+        caseHistoryByCase: { 'case-1': caseHistory },
+        refundsByCase: { 'case-1': { status: 'failed' } },
+        refundHistoryByCase: {
+          'case-1': [
+            { id: 'f0', action: 'pending', toStatus: 'pending', at: ts(1) },
+            { id: 'f1', action: 'failed', toStatus: 'failed', at: ts(2) },
+          ],
+        },
+      });
+      const refunds = result.filter((n) => n.id.startsWith('case-1:refund-history:'));
+      expect(refunds).toHaveLength(2);
+      expect(refunds.some((n) => /failed/i.test(n.message))).toBe(true);
+    });
+
+    it('is deterministic across reloads with no duplicates', () => {
+      const extras = {
+        returnCases: [historyCase()],
+        refundsByCase: { 'case-1': { status: 'verified', approvedAmountMinor: 100 } },
+        caseHistoryByCase: { 'case-1': caseHistory },
+        refundHistoryByCase: {
+          'case-1': [{ id: 'r0', action: 'verified', toStatus: 'verified', at: ts(5) }],
+        },
+      };
+      const a = deriveNotifications([], extras);
+      const b = deriveNotifications([], extras);
+      expect(a.map((n) => n.id)).toEqual(b.map((n) => n.id));
+      expect(new Set(a.map((n) => n.id)).size).toBe(a.length);
+      // History suppresses the status-based fallback (no duplicates).
+      expect(a.some((n) => n.id === 'case-1:case:resolved')).toBe(false);
+      expect(a.some((n) => n.id === 'case-1:refund:verified')).toBe(false);
+    });
+
+    it('maps a legacy status read mark to exactly one history event', () => {
+      const result = deriveNotifications([], {
+        returnCases: [historyCase()],
+        caseHistoryByCase: { 'case-1': caseHistory },
+      });
+      const resolved = result.filter((n) => n.legacyId === 'case-1:case:resolved');
+      expect(resolved).toHaveLength(1);
+      expect(resolved[0].id).toBe('case-1:history:e4');
+      for (const status of ['approved', 'received', 'inspected', 'resolved']) {
+        expect(result.filter((n) => n.legacyId === `case-1:case:${status}`)).toHaveLength(1);
+      }
+    });
+
+    it('does not attach a legacy alias when a status repeats', () => {
+      const repeated = [
+        { id: 'x1', action: 'failed', toStatus: 'failed', at: ts(1) },
+        { id: 'x2', action: 'failed', toStatus: 'failed', at: ts(2) },
+      ];
+      const result = deriveNotifications([], {
+        returnCases: [historyCase()],
+        caseHistoryByCase: { 'case-1': caseHistory },
+        refundsByCase: { 'case-1': { status: 'failed' } },
+        refundHistoryByCase: { 'case-1': repeated },
+      });
+      expect(result.every((n) => n.legacyId !== 'case-1:refund:failed')).toBe(true);
+    });
+
+    it('falls back to the current status for legacy records without history', () => {
+      const result = deriveNotifications([], {
+        returnCases: [{ ...historyCase(), status: 'approved' }],
+        refundsByCase: { 'case-1': { status: 'paid', approvedAmountMinor: 100 } },
+      });
+      expect(result.map((n) => n.id).sort()).toEqual([
+        'case-1:case:approved',
+        'case-1:refund:paid',
+      ]);
+    });
+  });
+
   it('does not mutate the input orders', () => {
     const o = order({ statusHistory: [{ status: 'pending', at: ts(1) }] });
     const snapshot = JSON.stringify(o);

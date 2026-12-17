@@ -1,15 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getFirestore, collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
+import { getFirestore, collection, query, orderBy, limit, startAfter, getDocs } from 'firebase/firestore';
 import { app } from '../firebase/config.js';
-import { REASON_LABELS, REFUND_STATUS_LABELS } from '../data/returns';
-import { formatMoney, createMoney } from '../data/money';
+import { REASON_LABELS, REFUND_STATUS_LABELS, formatRefundAmount } from '../data/returns';
+import useDialogA11y from '../hooks/useDialogA11y';
 import './AdminOrdersPage.css';
 
 const db = getFirestore(app);
 
-const RETURN_LIMIT = 50;
+const RETURN_PAGE_SIZE = 20;
 
 const STATUS_LABELS = {
   requested: 'Requested',
@@ -40,7 +40,20 @@ const AdminReturnsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [resolving, setResolving] = useState(null);
-  const [reloadToken, setReloadToken] = useState(0);
+  const [dialog, setDialog] = useState(null);
+  const [dialogReason, setDialogReason] = useState('');
+  const [dialogError, setDialogError] = useState(null);
+  const dialogInputRef = useRef(null);
+  const dialogRef = useDialogA11y(
+    Boolean(dialog),
+    () => closeDialog(),
+    { initialFocusRef: dialogInputRef }
+  );
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [lastDoc, setLastDoc] = useState(null);
+  const cursorsRef = useRef([null]);
+  const currentCursorRef = useRef(null);
   const [inspectFor, setInspectFor] = useState(null);
   const [inspectForm, setInspectForm] = useState({
     quantityReceived: '1', condition: '', resellable: false, notes: '',
@@ -55,34 +68,52 @@ const AdminReturnsPage = () => {
   const isAdmin = user?.admin === true || user?.token?.admin === true;
   const adminUid = user?.uid || user?.id;
 
+  const loadPage = async (cursor) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const constraints = [orderBy('requestedAt', 'desc')];
+      if (cursor) constraints.push(startAfter(cursor));
+      constraints.push(limit(RETURN_PAGE_SIZE + 1));
+      const snap = await getDocs(query(collection(db, 'returnRequests'), ...constraints));
+      const pageDocs = snap.docs.slice(0, RETURN_PAGE_SIZE);
+      setCases(pageDocs.map((d) => ({ id: d.id, ...d.data() })));
+      setLastDoc(pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null);
+      setHasMore(snap.docs.length > RETURN_PAGE_SIZE);
+    } catch (err) {
+      setError(err.message || 'Failed to load return requests');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (!user || !isAdmin) {
       setLoading(false);
-      return undefined;
+      return;
     }
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    (async () => {
-      try {
-        const snap = await getDocs(
-          query(
-            collection(db, 'returnRequests'),
-            orderBy('requestedAt', 'desc'),
-            limit(RETURN_LIMIT)
-          )
-        );
-        if (!cancelled) {
-          setCases(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-        }
-      } catch (err) {
-        if (!cancelled) setError(err.message || 'Failed to load return requests');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [user, isAdmin, reloadToken]);
+    cursorsRef.current = [null];
+    currentCursorRef.current = null;
+    setPage(1);
+    loadPage(null);
+  }, [user, isAdmin]);
+
+  const goNext = () => {
+    if (!hasMore || !lastDoc || loading) return;
+    cursorsRef.current.push(lastDoc);
+    currentCursorRef.current = lastDoc;
+    setPage((p) => p + 1);
+    loadPage(lastDoc);
+  };
+
+  const goPrevious = () => {
+    if (cursorsRef.current.length <= 1 || loading) return;
+    cursorsRef.current.pop();
+    const cursor = cursorsRef.current[cursorsRef.current.length - 1];
+    currentCursorRef.current = cursor;
+    setPage((p) => Math.max(1, p - 1));
+    loadPage(cursor);
+  };
 
   const run = async (caseId, fn) => {
     if (resolving) return;
@@ -90,7 +121,7 @@ const AdminReturnsPage = () => {
     setError(null);
     try {
       await fn();
-      setReloadToken((n) => n + 1);
+      await loadPage(currentCursorRef.current);
     } catch (err) {
       setError(err?.message || 'Action failed');
     } finally {
@@ -98,25 +129,72 @@ const AdminReturnsPage = () => {
     }
   };
 
-  const handleDecision = (c, status) => {
-    let reason = '';
-    if (status === 'rejected') {
-      reason = window.prompt('Reason for rejection (required):') || '';
-      if (!reason.trim()) return;
-    } else if (!window.confirm('Approve this return request?')) {
+  // In-app accessible dialog replaces window.prompt/confirm (DR-09).
+  const openDialog = ({ title, message, requireReason = false, confirmLabel = 'Confirm', onConfirm }) => {
+    if (resolving) return;
+    setDialog({ title, message, requireReason, confirmLabel, onConfirm });
+    setDialogReason('');
+    setDialogError(null);
+  };
+
+  const closeDialog = () => {
+    if (resolving) return;
+    setDialog(null);
+    setDialogReason('');
+    setDialogError(null);
+  };
+
+  const confirmDialog = () => {
+    if (!dialog || resolving) return;
+    const reason = dialogReason.trim();
+    if (dialog.requireReason && !reason) {
+      setDialogError('A reason is required.');
       return;
     }
-    run(c.id, async () => {
-      const { resolveReturnRequest } = await import('../data/returns');
-      await resolveReturnRequest({ caseId: c.id, status, adminUid, reason });
+    const { onConfirm } = dialog;
+    setDialog(null);
+    setDialogReason('');
+    setDialogError(null);
+    onConfirm(reason);
+  };
+
+  const handleDecision = (c, status) => {
+    if (status === 'rejected') {
+      openDialog({
+        title: 'Reject return request',
+        message: `Reject the return request for ${c.productName}? The reason is recorded in the audit history.`,
+        requireReason: true,
+        confirmLabel: 'Reject',
+        onConfirm: (reason) =>
+          run(c.id, async () => {
+            const { resolveReturnRequest } = await import('../data/returns');
+            await resolveReturnRequest({ caseId: c.id, status, adminUid, reason });
+          }),
+      });
+      return;
+    }
+    openDialog({
+      title: 'Approve return request',
+      message: `Approve the return request for ${c.productName}?`,
+      confirmLabel: 'Approve',
+      onConfirm: () =>
+        run(c.id, async () => {
+          const { resolveReturnRequest } = await import('../data/returns');
+          await resolveReturnRequest({ caseId: c.id, status, adminUid, reason: '' });
+        }),
     });
   };
 
   const handleReceive = (c) => {
-    if (!window.confirm('Mark the returned goods as received?')) return;
-    run(c.id, async () => {
-      const { receiveReturnRequest } = await import('../data/returns');
-      await receiveReturnRequest({ caseId: c.id, adminUid });
+    openDialog({
+      title: 'Mark goods received',
+      message: `Confirm the returned ${c.productName} physically arrived?`,
+      confirmLabel: 'Mark received',
+      onConfirm: () =>
+        run(c.id, async () => {
+          const { receiveReturnRequest } = await import('../data/returns');
+          await receiveReturnRequest({ caseId: c.id, adminUid });
+        }),
     });
   };
 
@@ -136,18 +214,23 @@ const AdminReturnsPage = () => {
   };
 
   const handleResolve = (c) => {
-    const reason = window.prompt('Reason for resolution (required):') || '';
-    if (!reason.trim()) return;
-    run(c.id, async () => {
-      const { resolveReturnCase } = await import('../data/returns');
-      await resolveReturnCase({
-        caseId: c.id,
-        adminUid,
-        resolutionType: resolveForm.type,
-        notes: resolveForm.notes,
-        reason,
-      });
-      setResolveFor(null);
+    openDialog({
+      title: 'Resolve return case',
+      message: 'The outcome is recorded only - no refund is paid and no replacement is shipped.',
+      requireReason: true,
+      confirmLabel: 'Resolve',
+      onConfirm: (reason) =>
+        run(c.id, async () => {
+          const { resolveReturnCase } = await import('../data/returns');
+          await resolveReturnCase({
+            caseId: c.id,
+            adminUid,
+            resolutionType: resolveForm.type,
+            notes: resolveForm.notes,
+            reason,
+          });
+          setResolveFor(null);
+        }),
     });
   };
 
@@ -201,7 +284,7 @@ const AdminReturnsPage = () => {
       const { loadRefundForCase } = await import('../data/returns');
       setRefundData(await loadRefundForCase(caseId));
       setRefundForm({ reason: '', method: 'bank_transfer', reference: '' });
-      setReloadToken((n) => n + 1);
+      await loadPage(currentCursorRef.current);
     } catch (err) {
       setError(err?.message || 'Refund action failed');
     } finally {
@@ -219,8 +302,8 @@ const AdminReturnsPage = () => {
             {REFUND_STATUS_LABELS[refundData.status] || refundData.status}
           </p>
           <p className="text-zinc-400 text-sm">
-            Approved: {formatMoney(createMoney(refundData.approvedAmountMinor))} ·
-            Delivery fee refund: {formatMoney(createMoney(refundData.deliveryFeeRefundMinor || 0))}
+            Approved: {formatRefundAmount(refundData.approvedAmountMinor)} ·
+            Delivery fee refund: {formatRefundAmount(refundData.deliveryFeeRefundMinor)}
             {refundData.referenceMasked ? ` · Ref: ${refundData.referenceMasked}` : ''}
           </p>
         </>
@@ -289,11 +372,16 @@ const AdminReturnsPage = () => {
   );
 
   const handleRejectInspected = (c) => {
-    const reason = window.prompt('Reason for rejection (required):') || '';
-    if (!reason.trim()) return;
-    run(c.id, async () => {
-      const { resolveReturnRequest } = await import('../data/returns');
-      await resolveReturnRequest({ caseId: c.id, status: 'rejected', adminUid, reason });
+    openDialog({
+      title: 'Reject after inspection',
+      message: `Reject the return case for ${c.productName}? The item is not accepted back.`,
+      requireReason: true,
+      confirmLabel: 'Reject',
+      onConfirm: (reason) =>
+        run(c.id, async () => {
+          const { resolveReturnRequest } = await import('../data/returns');
+          await resolveReturnRequest({ caseId: c.id, status: 'rejected', adminUid, reason });
+        }),
     });
   };
 
@@ -338,7 +426,7 @@ const AdminReturnsPage = () => {
       <div className="admin-orders-page">
         <h1>Return Requests</h1>
         <p className="error" role="alert">{error}</p>
-        <button type="button" onClick={() => setReloadToken((n) => n + 1)}>Retry</button>
+        <button type="button" onClick={() => loadPage(currentCursorRef.current)}>Retry</button>
       </div>
     );
   }
@@ -406,7 +494,7 @@ const AdminReturnsPage = () => {
     <div className="admin-orders-page">
       <h1>Return Requests</h1>
       <p className="overview-note">
-        Latest {RETURN_LIMIT} requests. A resolved case is administratively recorded only -
+        Newest-first requests, {RETURN_PAGE_SIZE} per page. A resolved case is administratively recorded only -
         it does not mean a refund was paid or a replacement was fulfilled. Restocking is not
         implemented.
       </p>
@@ -534,6 +622,59 @@ const AdminReturnsPage = () => {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      <nav className="orders-pagination" aria-label="Return request pages">
+        <button type="button" onClick={goPrevious} disabled={page <= 1 || loading}>
+          Previous
+        </button>
+        <span aria-live="polite">Page {page}</span>
+        <button type="button" onClick={goNext} disabled={!hasMore || loading}>
+          Next
+        </button>
+      </nav>
+
+      {dialog && (
+        <div className="reason-dialog-backdrop">
+          <div
+            className="reason-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="return-dialog-title"
+            ref={dialogRef}
+          >
+            <h2 id="return-dialog-title">{dialog.title}</h2>
+            <p className="text-zinc-400 text-sm">{dialog.message}</p>
+
+            {dialog.requireReason && (
+              <>
+                <label htmlFor="return-dialog-reason">Reason</label>
+                <textarea
+                  id="return-dialog-reason"
+                  ref={dialogInputRef}
+                  value={dialogReason}
+                  onChange={(e) => {
+                    setDialogReason(e.target.value);
+                    setDialogError(null);
+                  }}
+                  rows={3}
+                  maxLength={500}
+                  disabled={resolving !== null}
+                />
+              </>
+            )}
+            {dialogError && <p className="error" role="alert">{dialogError}</p>}
+
+            <div className="form-actions">
+              <button type="button" onClick={confirmDialog} disabled={resolving !== null}>
+                {resolving !== null ? 'Working...' : dialog.confirmLabel}
+              </button>
+              <button type="button" onClick={closeDialog} disabled={resolving !== null}>
+                Cancel
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { fetchDeliveryConfig, saveDeliveryConfig } from '../hooks/useDeliveryConfig';
 import { validateDraft, parsePKRInput } from '../data/deliveryConfig';
+import ConfirmDialog from '../components/ConfirmDialog';
 import './AdminDeliveryPage.css';
 
 const minorToInput = (minor) => {
@@ -34,6 +35,7 @@ const AdminDeliveryPage = () => {
   const [errors, setErrors] = useState([]);
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(null);
+  const [confirmActivateOpen, setConfirmActivateOpen] = useState(false);
 
   const isAdmin = user?.admin === true || user?.token?.admin === true;
 
@@ -103,11 +105,21 @@ const AdminDeliveryPage = () => {
     }));
   };
 
-  const handleSave = async (active) => {
+  const handleSave = (active) => {
     if (saving) return;
-    if (active && !window.confirm('Activate delivery with this fee and coverage? Customers will be charged this fee.')) {
+    if (active) {
+      // Validate before asking so an invalid draft never reaches the dialog.
+      const validationErrors = validateDraft({ ...draft, active: true });
+      setErrors(validationErrors);
+      if (validationErrors.length > 0) return;
+      setConfirmActivateOpen(true);
       return;
     }
+    performSave(false);
+  };
+
+  const performSave = async (active) => {
+    if (saving) return;
     const nextDraft = { ...draft, active };
     const validationErrors = validateDraft(nextDraft);
     setErrors(validationErrors);
@@ -118,6 +130,7 @@ const AdminDeliveryPage = () => {
     try {
       await saveDeliveryConfig(nextDraft, user.uid || user.id);
       setSuccess(active ? 'Delivery configuration activated.' : 'Draft saved (inactive).');
+      setConfirmActivateOpen(false);
       await load();
     } catch (err) {
       setErrors([err.message || 'Failed to save configuration']);
@@ -287,6 +300,16 @@ const AdminDeliveryPage = () => {
           </button>
         </div>
       </form>
+
+      <ConfirmDialog
+        open={confirmActivateOpen}
+        title="Activate delivery?"
+        message="Customers will be charged the configured flat fee for supported locations. You can save an inactive draft instead."
+        confirmLabel="Activate"
+        busy={saving}
+        onConfirm={() => performSave(true)}
+        onCancel={() => setConfirmActivateOpen(false)}
+      />
     </div>
   );
 };
