@@ -88,11 +88,6 @@
   color: #ff6b6b;
 }
 
-.table-scroll {
-  width: 100%;
-  overflow-x: auto;
-}
-
 .catalog-search-bar {
   display: flex;
   flex-wrap: wrap;

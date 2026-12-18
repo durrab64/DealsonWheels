@@ -141,7 +141,7 @@ const AdminDeliveryPage = () => {
 
   if (isLoading) {
     return (
-      <div className="admin-delivery-page">
+      <div className="admin-delivery-page admin-page">
         <h1>Delivery Settings</h1>
         <p>Loading...</p>
       </div>
@@ -150,7 +150,7 @@ const AdminDeliveryPage = () => {
 
   if (!user) {
     return (
-      <div className="admin-delivery-page">
+      <div className="admin-delivery-page admin-page">
         <h1>Delivery Settings</h1>
         <p>Please sign in.</p>
       </div>
@@ -159,7 +159,7 @@ const AdminDeliveryPage = () => {
 
   if (!isAdmin) {
     return (
-      <div className="admin-delivery-page">
+      <div className="admin-delivery-page admin-page">
         <h1>Delivery Settings</h1>
         <p>Access denied. Admin privileges required.</p>
       </div>
@@ -168,7 +168,7 @@ const AdminDeliveryPage = () => {
 
   if (loading) {
     return (
-      <div className="admin-delivery-page">
+      <div className="admin-delivery-page admin-page">
         <h1>Delivery Settings</h1>
         <p>Loading...</p>
       </div>
@@ -177,7 +177,7 @@ const AdminDeliveryPage = () => {
 
   if (loadError) {
     return (
-      <div className="admin-delivery-page">
+      <div className="admin-delivery-page admin-page">
         <h1>Delivery Settings</h1>
         <p className="error" role="alert">{loadError}</p>
         <button type="button" onClick={load}>Retry</button>
@@ -194,7 +194,7 @@ const AdminDeliveryPage = () => {
   const feePreview = parsePKRInput(draft.feeInput);
 
   return (
-    <div className="admin-delivery-page">
+    <div className="admin-delivery-page admin-page">
       <button type="button" className="link-btn" onClick={() => navigate('/admin/orders')}>
         ← Back to Orders
       </button>

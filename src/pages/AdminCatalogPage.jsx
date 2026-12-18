@@ -167,7 +167,7 @@ const AdminCatalogPage = () => {
 
   if (isLoading) {
     return (
-      <div className="admin-catalog-page">
+      <div className="admin-catalog-page admin-page">
         <h1>Admin Catalog</h1>
         <p>Loading...</p>
       </div>
@@ -176,7 +176,7 @@ const AdminCatalogPage = () => {
 
   if (!user) {
     return (
-      <div className="admin-catalog-page">
+      <div className="admin-catalog-page admin-page">
         <h1>Admin Catalog</h1>
         <p>Please sign in.</p>
       </div>
@@ -185,7 +185,7 @@ const AdminCatalogPage = () => {
 
   if (!isAdmin) {
     return (
-      <div className="admin-catalog-page">
+      <div className="admin-catalog-page admin-page">
         <h1>Admin Catalog</h1>
         <p>Access denied. Admin privileges required.</p>
       </div>
@@ -194,7 +194,7 @@ const AdminCatalogPage = () => {
 
   if (loading) {
     return (
-      <div className="admin-catalog-page">
+      <div className="admin-catalog-page admin-page">
         <h1>Admin Catalog</h1>
         <p>Loading...</p>
       </div>
@@ -203,7 +203,7 @@ const AdminCatalogPage = () => {
 
   if (error) {
     return (
-      <div className="admin-catalog-page">
+      <div className="admin-catalog-page admin-page">
         <h1>Admin Catalog</h1>
         <p className="error" role="alert">{error}</p>
         <button onClick={fetchProducts}>Retry</button>
@@ -212,7 +212,7 @@ const AdminCatalogPage = () => {
   }
 
   return (
-    <div className="admin-catalog-page">
+    <div className="admin-catalog-page admin-page">
       <h1>Admin Catalog</h1>
 
       <button onClick={() => { resetForm(); setShowForm(true); }} className="add-product-btn">

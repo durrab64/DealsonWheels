@@ -45,7 +45,7 @@ const AdminOverviewPage = () => {
 
   if (isLoading) {
     return (
-      <div className="admin-overview-page">
+      <div className="admin-overview-page admin-page">
         <h1>Order Overview</h1>
         <p>Loading...</p>
       </div>
@@ -54,7 +54,7 @@ const AdminOverviewPage = () => {
 
   if (!user) {
     return (
-      <div className="admin-overview-page">
+      <div className="admin-overview-page admin-page">
         <h1>Order Overview</h1>
         <p>Please sign in.</p>
       </div>
@@ -63,7 +63,7 @@ const AdminOverviewPage = () => {
 
   if (!isAdmin) {
     return (
-      <div className="admin-overview-page">
+      <div className="admin-overview-page admin-page">
         <h1>Order Overview</h1>
         <p>Access denied. Admin privileges required.</p>
       </div>
@@ -72,7 +72,7 @@ const AdminOverviewPage = () => {
 
   if (loading) {
     return (
-      <div className="admin-overview-page">
+      <div className="admin-overview-page admin-page">
         <h1>Order Overview</h1>
         <p>Loading counts...</p>
       </div>
@@ -81,7 +81,7 @@ const AdminOverviewPage = () => {
 
   if (error) {
     return (
-      <div className="admin-overview-page">
+      <div className="admin-overview-page admin-page">
         <h1>Order Overview</h1>
         <p className="error" role="alert">{error}</p>
         <button type="button" onClick={retry}>Retry</button>
@@ -90,7 +90,7 @@ const AdminOverviewPage = () => {
   }
 
   return (
-    <div className="admin-overview-page">
+    <div className="admin-overview-page admin-page">
       <button type="button" className="link-btn" onClick={() => navigate('/admin/orders')}>
         ← Back to Orders
       </button>

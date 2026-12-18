@@ -74,7 +74,7 @@ const AdminPaymentsPage = () => {
 
   if (isLoading) {
     return (
-      <div className="admin-orders-page">
+      <div className="admin-orders-page admin-page">
         <h1>COD Payment Ledger</h1>
         <p>Loading...</p>
       </div>
@@ -83,7 +83,7 @@ const AdminPaymentsPage = () => {
 
   if (!user) {
     return (
-      <div className="admin-orders-page">
+      <div className="admin-orders-page admin-page">
         <h1>COD Payment Ledger</h1>
         <p>Please sign in.</p>
       </div>
@@ -92,7 +92,7 @@ const AdminPaymentsPage = () => {
 
   if (!isAdmin) {
     return (
-      <div className="admin-orders-page">
+      <div className="admin-orders-page admin-page">
         <h1>COD Payment Ledger</h1>
         <p>Access denied. Admin privileges required.</p>
       </div>
@@ -101,7 +101,7 @@ const AdminPaymentsPage = () => {
 
   if (loading) {
     return (
-      <div className="admin-orders-page">
+      <div className="admin-orders-page admin-page">
         <h1>COD Payment Ledger</h1>
         <p>Loading...</p>
       </div>
@@ -110,7 +110,7 @@ const AdminPaymentsPage = () => {
 
   if (error) {
     return (
-      <div className="admin-orders-page">
+      <div className="admin-orders-page admin-page">
         <h1>COD Payment Ledger</h1>
         <p className="error">{error}</p>
       </div>
@@ -118,7 +118,7 @@ const AdminPaymentsPage = () => {
   }
 
   return (
-    <div className="admin-orders-page">
+    <div className="admin-orders-page admin-page">
       <button type="button" className="link-btn" onClick={() => navigate('/admin/orders')}>
         ← Back to Orders
       </button>
@@ -151,6 +151,7 @@ const AdminPaymentsPage = () => {
       {orders.length === 0 ? (
         <p>No collected COD payments recorded.</p>
       ) : (
+        <div className="table-scroll">
         <table className="orders-table">
           <thead>
             <tr>
@@ -187,6 +188,7 @@ const AdminPaymentsPage = () => {
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   );

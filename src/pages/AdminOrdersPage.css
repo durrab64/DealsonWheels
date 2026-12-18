@@ -43,6 +43,12 @@
 .status-badge.status-shipped { background: #1a3a2a; }
 .status-badge.status-delivered { background: #1a3a1a; }
 .status-badge.status-cancelled { background: #3a1a1a; }
+/* Remaining approved lifecycle states (P3-CP15) */
+.status-badge.status-out_for_delivery { background: #16324a; }
+.status-badge.status-delivery_failed { background: #5c1a1a; }
+.status-badge.status-completed { background: #14351f; }
+.status-badge.status-rejected { background: #3a1a1a; }
+.status-badge.status-returned { background: #3a2a1a; }
 
 .payment-badge.payment-unpaid { color: #ff6b6b; }
 .payment-badge.payment-collected { color: #6bff6b; }

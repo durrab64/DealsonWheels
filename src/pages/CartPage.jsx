@@ -1,10 +1,11 @@
 ﻿import React from 'react';
 import { Link } from 'react-router-dom';
-import { Trash2, Plus, Minus, ShoppingBag, ArrowLeft, Box } from 'lucide-react';
+import { Trash2, Plus, Minus, ShoppingBag, ArrowLeft } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { formatMoney } from '../data/money';
 import { partitionCartItems, isCartItemUnavailable, UNAVAILABLE_MANAGED_MESSAGE } from '../data/cartAvailability';
 import GuestCartRecovery from '../components/GuestCartRecovery';
+import SafeImage from '../components/SafeImage';
 import { GuestCartMigrationBanner } from '../components/GuestCartMigrationPrompt';
 
 const CartPage = () => {
@@ -63,11 +64,12 @@ const CartPage = () => {
                                     )}
                                     {/* Left: Image Placeholder */}
                                     <div className="cart-item-image-wrapper">
-                                        {item.image ? (
-                                            <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
-                                        ) : (
-                                            <Box size={40} className="text-zinc-600" strokeWidth={1.5} />
-                                        )}
+                                        <SafeImage
+                                            src={item.image}
+                                            alt={item.name}
+                                            fallbackIconSize={40}
+                                            className="w-full h-full object-cover"
+                                        />
                                     </div>
 
                                     {/* Right: Product Details */}

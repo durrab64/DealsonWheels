@@ -149,7 +149,7 @@ const AdminOrdersPage = () => {
   // persisted user does not carry custom claims yet.
   if (isLoading) {
     return (
-      <div className="admin-orders-page">
+      <div className="admin-orders-page admin-page">
         <h1>Admin Orders</h1>
         <p>Loading...</p>
       </div>
@@ -158,7 +158,7 @@ const AdminOrdersPage = () => {
 
   if (!user) {
     return (
-      <div className="admin-orders-page">
+      <div className="admin-orders-page admin-page">
         <h1>Admin Orders</h1>
         <p>Please sign in.</p>
       </div>
@@ -167,7 +167,7 @@ const AdminOrdersPage = () => {
 
   if (!isAdmin) {
     return (
-      <div className="admin-orders-page">
+      <div className="admin-orders-page admin-page">
         <h1>Admin Orders</h1>
         <p>Access denied. Admin privileges required.</p>
       </div>
@@ -176,7 +176,7 @@ const AdminOrdersPage = () => {
 
   if (loading) {
     return (
-      <div className="admin-orders-page">
+      <div className="admin-orders-page admin-page">
         <h1>Admin Orders</h1>
         <p>Loading...</p>
       </div>
@@ -185,7 +185,7 @@ const AdminOrdersPage = () => {
 
   if (error) {
     return (
-      <div className="admin-orders-page">
+      <div className="admin-orders-page admin-page">
         <h1>Admin Orders</h1>
         <p className="error">{error}</p>
         <button onClick={() => loadPage(currentCursor)}>Retry</button>
@@ -194,7 +194,7 @@ const AdminOrdersPage = () => {
   }
 
   return (
-    <div className="admin-orders-page">
+    <div className="admin-orders-page admin-page">
       <h1>Admin Orders</h1>
 
       <p>
@@ -255,6 +255,7 @@ const AdminOrdersPage = () => {
       {orders.length === 0 ? (
         <p>No orders found.</p>
       ) : (
+        <div className="table-scroll">
         <table className="orders-table">
           <thead>
             <tr>
@@ -314,6 +315,7 @@ const AdminOrdersPage = () => {
             ))}
           </tbody>
         </table>
+        </div>
       )}
 
       <nav className="orders-pagination" aria-label="Order pages">

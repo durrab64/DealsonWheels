@@ -54,6 +54,9 @@ const SafeImage = ({
             alt={alt}
             className={className}
             style={style}
+            // Off-screen catalog images should not block first paint.
+            loading="lazy"
+            decoding="async"
             onError={() => setFailedSrc(src)}
             {...rest}
         />

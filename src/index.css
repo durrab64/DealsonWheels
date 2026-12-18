@@ -3995,3 +3995,40 @@ body.mobile-menu-open {
     height: 160px;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Shared UI polish (P3-CP15)                                          */
+/* ------------------------------------------------------------------ */
+
+/* Visible keyboard focus across the app. */
+:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* Consistent admin page shell (applied alongside the legacy classes). */
+.admin-page {
+  padding: 2rem 1rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.admin-page > h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin-bottom: 1rem;
+}
+
+@media (min-width: 768px) {
+  .admin-page {
+    padding: 2rem;
+  }
+}
+
+/* Horizontally safe data tables on narrow screens. */
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}

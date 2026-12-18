@@ -387,7 +387,7 @@ const AdminReturnsPage = () => {
 
   if (isLoading) {
     return (
-      <div className="admin-orders-page">
+      <div className="admin-orders-page admin-page">
         <h1>Return Requests</h1>
         <p>Loading...</p>
       </div>
@@ -396,7 +396,7 @@ const AdminReturnsPage = () => {
 
   if (!user) {
     return (
-      <div className="admin-orders-page">
+      <div className="admin-orders-page admin-page">
         <h1>Return Requests</h1>
         <p>Please sign in.</p>
       </div>
@@ -405,7 +405,7 @@ const AdminReturnsPage = () => {
 
   if (!isAdmin) {
     return (
-      <div className="admin-orders-page">
+      <div className="admin-orders-page admin-page">
         <h1>Return Requests</h1>
         <p>Access denied. Admin privileges required.</p>
       </div>
@@ -414,7 +414,7 @@ const AdminReturnsPage = () => {
 
   if (loading) {
     return (
-      <div className="admin-orders-page">
+      <div className="admin-orders-page admin-page">
         <h1>Return Requests</h1>
         <p>Loading...</p>
       </div>
@@ -423,7 +423,7 @@ const AdminReturnsPage = () => {
 
   if (error) {
     return (
-      <div className="admin-orders-page">
+      <div className="admin-orders-page admin-page">
         <h1>Return Requests</h1>
         <p className="error" role="alert">{error}</p>
         <button type="button" onClick={() => loadPage(currentCursorRef.current)}>Retry</button>
@@ -491,7 +491,7 @@ const AdminReturnsPage = () => {
   };
 
   return (
-    <div className="admin-orders-page">
+    <div className="admin-orders-page admin-page">
       <h1>Return Requests</h1>
       <p className="overview-note">
         Newest-first requests, {RETURN_PAGE_SIZE} per page. A resolved case is administratively recorded only -

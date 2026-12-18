@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { searchProducts } from '../data/productSearch';
 import { useManagedProducts } from '../hooks/useManagedProducts';
 import SearchResults from './SearchResults';
+import SafeImage from './SafeImage';
 
 const Navbar = () => {
   const [activeDropdown, setActiveDropdown] = useState(null);
@@ -208,6 +209,12 @@ const Navbar = () => {
               className="search-input"
               value={searchValue}
               onChange={handleSearch}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setIsSearchOpen(false);
+                  e.currentTarget.blur();
+                }
+              }}
               onFocus={() => searchValue && setIsSearchOpen(true)}
             />
             <Search className="search-icon" />
@@ -288,7 +295,12 @@ const Navbar = () => {
                 onBlur={() => setTimeout(() => setIsUserMenuOpen(false), 200)}
               >
                 {user ? (
-                  <img src={user.avatar} alt={user.name} className="w-8 h-8 rounded-full border border-white/20" />
+                  <SafeImage
+                    src={user.avatarUrl || user.avatar}
+                    alt={user.name || 'Account'}
+                    fallbackIconSize={16}
+                    className="w-8 h-8 rounded-full border border-white/20 object-cover"
+                  />
                 ) : (
                   <User size={20} />
                 )}
@@ -422,6 +434,12 @@ const Navbar = () => {
                     className="search-input"
                     value={searchValue}
                     onChange={handleSearch}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setIsSearchOpen(false);
+                  e.currentTarget.blur();
+                }
+              }}
                   />
                   <Search className="search-icon" />
                   <SearchResults
@@ -495,7 +513,12 @@ const Navbar = () => {
                   {user ? (
                     <div className="mobile-user-info">
                       <div className="flex items-center gap-3 p-4 bg-white/5 rounded-lg mb-3">
-                        <img src={user.avatar} alt={user.name} className="w-12 h-12 rounded-full border border-white/20" />
+                        <SafeImage
+                          src={user.avatarUrl || user.avatar}
+                          alt={user.name || 'Account'}
+                          fallbackIconSize={20}
+                          className="w-12 h-12 rounded-full border border-white/20 object-cover"
+                        />
                         <div className="flex-1">
                           <p className="text-white font-medium">{user.name}</p>
                           <p className="text-gray-400 text-sm">{user.email}</p>

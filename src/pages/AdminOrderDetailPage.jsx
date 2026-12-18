@@ -119,7 +119,7 @@ const AdminOrderDetailPage = () => {
 
   if (isLoading) {
     return (
-      <div className="admin-order-detail-page">
+      <div className="admin-order-detail-page admin-page">
         <h1>Order Details</h1>
         <p>Loading...</p>
       </div>
@@ -128,7 +128,7 @@ const AdminOrderDetailPage = () => {
 
   if (!user) {
     return (
-      <div className="admin-order-detail-page">
+      <div className="admin-order-detail-page admin-page">
         <h1>Order Details</h1>
         <p>Please sign in.</p>
       </div>
@@ -137,7 +137,7 @@ const AdminOrderDetailPage = () => {
 
   if (!isAdmin) {
     return (
-      <div className="admin-order-detail-page">
+      <div className="admin-order-detail-page admin-page">
         <h1>Order Details</h1>
         <p>Access denied. Admin privileges required.</p>
       </div>
@@ -146,7 +146,7 @@ const AdminOrderDetailPage = () => {
 
   if (loading) {
     return (
-      <div className="admin-order-detail-page">
+      <div className="admin-order-detail-page admin-page">
         <h1>Order Details</h1>
         <p>Loading...</p>
       </div>
@@ -155,7 +155,7 @@ const AdminOrderDetailPage = () => {
 
   if (error) {
     return (
-      <div className="admin-order-detail-page">
+      <div className="admin-order-detail-page admin-page">
         <h1>Order Details</h1>
         <p className="error">{error}</p>
         <button onClick={() => navigate('/admin/orders')}>Back to Orders</button>
@@ -194,7 +194,7 @@ const AdminOrderDetailPage = () => {
   ].filter(Boolean);
 
   return (
-    <div className="admin-order-detail-page">
+    <div className="admin-order-detail-page admin-page">
       <button onClick={() => navigate('/admin/orders')}>← Back to Orders</button>
       <h1>Order {order.orderId}</h1>
 

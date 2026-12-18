@@ -79,7 +79,7 @@ const AdminAttentionPage = () => {
 
   if (isLoading) {
     return (
-      <div className="attention-page">
+      <div className="attention-page admin-page">
         <h1>Needs Attention</h1>
         <p>Loading...</p>
       </div>
@@ -88,7 +88,7 @@ const AdminAttentionPage = () => {
 
   if (!user) {
     return (
-      <div className="attention-page">
+      <div className="attention-page admin-page">
         <h1>Needs Attention</h1>
         <p>Please sign in.</p>
       </div>
@@ -97,7 +97,7 @@ const AdminAttentionPage = () => {
 
   if (!isAdmin) {
     return (
-      <div className="attention-page">
+      <div className="attention-page admin-page">
         <h1>Needs Attention</h1>
         <p>Access denied. Admin privileges required.</p>
       </div>
@@ -106,7 +106,7 @@ const AdminAttentionPage = () => {
 
   if (loading) {
     return (
-      <div className="attention-page">
+      <div className="attention-page admin-page">
         <h1>Needs Attention</h1>
         <p>Loading...</p>
       </div>
@@ -115,7 +115,7 @@ const AdminAttentionPage = () => {
 
   if (error) {
     return (
-      <div className="attention-page">
+      <div className="attention-page admin-page">
         <h1>Needs Attention</h1>
         <p className="error">{error}</p>
       </div>
@@ -220,7 +220,7 @@ const AdminAttentionPage = () => {
   );
 
   return (
-    <div className="attention-page">
+    <div className="attention-page admin-page">
       <h1>Needs Attention</h1>
       <p className="notifications-note">
         Attention snapshot only: this page examines the latest {ATTENTION_LIMIT}
