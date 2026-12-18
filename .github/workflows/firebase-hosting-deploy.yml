@@ -1,0 +1,57 @@
+name: Deploy to Firebase Hosting
+
+# Hosting-only deployment through the official Firebase GitHub Action.
+# Manual only (workflow_dispatch): an ordinary push never deploys.
+#
+# Required repository configuration (owner action - never commit values):
+#   Secret  FIREBASE_SERVICE_ACCOUNT_DEALSONWHEELS_92E55
+#           JSON key of a least-privileged service account for
+#           dealsonwheels-92e55 with the Firebase Hosting Admin role.
+#   Vars    VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN,
+#           VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID,
+#           VITE_FIREBASE_APP_ID, VITE_FIREBASE_MEASUREMENT_ID
+#           (public web configuration; the project ID is fixed below).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firebase-hosting-phase1-foundation
+  cancel-in-progress: true
+
+jobs:
+  build_and_deploy:
+    runs-on: ubuntu-latest
+    steps:
+      # Pinned to verified tag commits (git ls-remote, 2026-12-18).
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production frontend
+        env:
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: dealsonwheels-92e55
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.VITE_FIREBASE_MEASUREMENT_ID }}
+        run: npm run build
+
+      # Hosting only - the action never deploys Functions, Rules or indexes.
+      - name: Deploy Hosting
+        uses: FirebaseExtended/action-hosting-deploy@9675c569445e7ef860256a127f0d62178652259b # v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DEALSONWHEELS_92E55 }}
+          projectId: dealsonwheels-92e55
+          channelId: live
