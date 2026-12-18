@@ -1,7 +1,6 @@
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { httpsCallable } from 'firebase/functions';
 import { app } from '../firebase/config.js';
-
-const functions = getFunctions(app, 'asia-south1');
+import { functions } from '../firebase/functions.js';
 
 export const createOrder = async ({ delivery, idempotencyKey }) => {
   const callable = httpsCallable(functions, 'createOrder');

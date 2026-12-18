@@ -1,6 +1,13 @@
 import { initializeApp } from "firebase/app";
 
 import { getFirebaseProjectId } from './environment.js';
+import { resolveEmulatorConfig } from './emulators.js';
+
+// Validate the EFFECTIVE environment before initializing Firebase. In demo
+// mode this fails closed (exact demo project, no inherited production
+// endpoints, explicit loopback emulator hosts), so a misconfigured demo can
+// never initialize real Firebase services.
+resolveEmulatorConfig(import.meta.env);
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,

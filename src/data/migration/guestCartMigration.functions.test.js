@@ -26,7 +26,7 @@ import {
     signInWithEmailAndPassword,
     signOut,
 } from 'firebase/auth';
-import { httpsCallable, connectFunctionsEmulator, getFunctions } from 'firebase/functions';
+import { httpsCallable, getFunctions } from 'firebase/functions';
 
 // Point the app's firebase/functions client at the functions emulator BEFORE
 // first use (the guestCartClaim module reads these lazily at call time).
@@ -151,7 +151,10 @@ beforeAll(async () => {
     appRef = app;
 
     connectAuthEmulator(getAuth(appRef), AUTH_EMULATOR_URL, { disableWarnings: true });
-    connectFunctionsEmulator(getFunctions(appRef, 'asia-south1'), '127.0.0.1', 5001);
+    // Connect the shared Functions client once (same instance as the app).
+    // It reads the loopback host from VITE_FUNCTIONS_EMULATOR_HOST.
+    const { ensureFunctionsEmulator } = await import('../../firebase/functions.js');
+    ensureFunctionsEmulator();
 
     // Import cartProvider dynamically AFTER VITE_FIREBASE_PROJECT_ID is set
     // to 'demo-test', so firebase/config.js initializes with the correct

@@ -145,7 +145,6 @@ export const clearStoredGuestCartClaimToken = () => {
 // ---------------------------------------------------------------------------
 
 let functionsModulePromise = null;
-let functionsInstance = null;
 
 const loadFunctionsModule = async () => {
     if (!functionsModulePromise) {
@@ -155,21 +154,13 @@ const loadFunctionsModule = async () => {
 };
 
 const getFunctionsInstance = async () => {
-    if (functionsInstance) return functionsInstance;
-    const { getFunctions } = await loadFunctionsModule();
-    const { app } = await import('../firebase/config.js');
-    functionsInstance = getFunctions(app, 'asia-south1');
-
-    const host = import.meta.env.VITE_FUNCTIONS_EMULATOR_HOST;
-    if (isNonEmptyString(host)) {
-        const { connectFunctionsEmulator } = await loadFunctionsModule();
-        const port = Number.parseInt(
-            import.meta.env.VITE_FUNCTIONS_EMULATOR_PORT || '5001',
-            10
-        );
-        connectFunctionsEmulator(functionsInstance, host, port);
-    }
-    return functionsInstance;
+    // The shared client owns the single emulator connection (validated,
+    // loopback-only, connected at most once).
+    const { functions, ensureFunctionsEmulator } = await import(
+        '../firebase/functions.js'
+    );
+    ensureFunctionsEmulator();
+    return functions;
 };
 
 const callFunction = async (name, payload) => {

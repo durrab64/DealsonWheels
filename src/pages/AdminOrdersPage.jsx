@@ -2,15 +2,15 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getFirestore, collection, query, orderBy, getDocs, where, limit, startAfter } from 'firebase/firestore';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { httpsCallable } from 'firebase/functions';
 import { app } from '../firebase/config.js';
+import { functions } from '../firebase/functions.js';
 import { formatMoney, createMoney } from '../data/money';
 import { ORDER_STATUSES, nextAdminStatuses, statusLabel, transitionRequiresReason } from '../data/orderStatus';
 import useDialogA11y from '../hooks/useDialogA11y';
 import './AdminOrdersPage.css';
 
 const db = getFirestore(app);
-const functions = getFunctions(app, 'asia-south1');
 
 const STATUSES = ['all', ...ORDER_STATUSES];
 
