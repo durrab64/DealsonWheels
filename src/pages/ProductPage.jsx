@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ChevronRight, ShoppingCart, Star, Package, Truck, Shield, Check, Info, User } from 'lucide-react';
-import { motion, useInView } from 'framer-motion';
+import { ChevronRight, ShoppingCart, Check, Package } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { getProductDetail, getCategory, getChildCategory } from '../data/catalogRepository';
 import { useCart } from '../context/CartContext';
 import { formatMoney } from '../data/money';
@@ -9,18 +9,16 @@ import { useManagedProducts } from '../hooks/useManagedProducts';
 import SafeImage from '../components/SafeImage';
 import { UNAVAILABLE_MANAGED_MESSAGE } from '../data/cartAvailability';
 
+// Specification keys and feature lines that are unverified claims rather than
+// catalog facts. They are hidden at the presentation layer only; the catalog
+// provider data itself is untouched (CP18.2).
+const UNVERIFIED_SPEC_KEYS = new Set(['Warranty', 'Origin']);
+const UNVERIFIED_FEATURE_PATTERN = /warranty/i;
+
 const ProductPage = () => {
     const { type, childId, productId } = useParams();
-    const { addToCart, setIsCartOpen } = useCart();
+    const { addToCart } = useCart();
     const [activeTab, setActiveTab] = useState('specifications');
-
-    // Refs for scroll animations
-    const tabsRef = useRef(null);
-    const reviewsRef = useRef(null);
-
-    // Check if elements are in view
-    const tabsInView = useInView(tabsRef, { once: true, amount: 0.1 });
-    const reviewsInView = useInView(reviewsRef, { once: true, amount: 0.1 });
 
     useEffect(() => {
         window.scrollTo(0, 0);
@@ -81,27 +79,6 @@ const ProductPage = () => {
         );
     }
 
-    const containerVariants = {
-        hidden: { opacity: 0 },
-        visible: {
-            opacity: 1,
-            transition: {
-                staggerChildren: 0.1
-            }
-        }
-    };
-
-    const itemVariants = {
-        hidden: { opacity: 0, y: 20 },
-        visible: {
-            opacity: 1,
-            y: 0,
-            transition: {
-                duration: 0.5
-            }
-        }
-    };
-
     const handleAddToCart = () => {
         if (product) {
             addToCart(product);
@@ -161,51 +138,15 @@ const ProductPage = () => {
                         {/* Right: Product Details */}
                         <div className="product-horizontal-details" style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
                             <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '1.6rem' }}>
-                                {/* Title & Rating */}
+                                {/* Title */}
                                 <div>
                                     <h2 className="font-bold text-white mb-4 tracking-tight" style={{ fontSize: '1.6rem', lineHeight: '1.2', fontWeight: '700' }}>{product.name}</h2>
-                                    {product.rating != null && (
-                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2" style={{ fontSize: '0.96rem' }}>
-                                            <div className="flex items-center gap-2">
-                                                <Star size={19} className="text-yellow-400 fill-yellow-400" />
-                                                <span className="text-white font-bold">{product.rating}</span>
-                                            </div>
-                                            <span className="text-zinc-500">•</span>
-                                            <span className="text-zinc-300 font-medium">{product.reviews} reviews</span>
-                                        </div>
-                                    )}
                                 </div>
 
                                 {/* Description */}
                                 <p className="text-zinc-300" style={{ fontSize: '0.9rem', lineHeight: '1.6', fontWeight: '400' }}>
                                     {product.description}
                                 </p>
-
-                                {/* Quick Features */}
-                                <motion.div
-                                    variants={containerVariants}
-                                    initial="hidden"
-                                    animate="visible"
-                                    className="grid grid-cols-2 gap-3 mt-6 w-full"
-                                >
-                                    {[
-                                        { icon: Package, text: 'Premium Quality' },
-                                        { icon: Truck, text: 'Fast Shipping' },
-                                        { icon: Shield, text: '1 Year Warranty' },
-                                        { icon: Check, text: 'Easy Install' }
-                                    ].map((item, index) => (
-                                        <motion.div
-                                            key={index}
-                                            variants={itemVariants}
-                                            className="flex flex-col items-center justify-center gap-2 p-4 bg-zinc-900/50 border border-zinc-800 rounded-2xl hover:border-zinc-600 transition-all hover:bg-zinc-900/80 group"
-                                        >
-                                            <div className="p-2 bg-white/5 rounded-full group-hover:bg-white/10 transition-colors">
-                                                <item.icon size={26} className="text-white" />
-                                            </div>
-                                            <span className="text-sm font-bold text-white text-center">{item.text}</span>
-                                        </motion.div>
-                                    ))}
-                                </motion.div>
 
                                 {/* Spacer to push price and button to bottom */}
                                 <div style={{ flex: '1' }}></div>
@@ -299,7 +240,9 @@ const ProductPage = () => {
                         >
                             {activeTab === 'specifications' && (
                                 <div className="tab-content-grid">
-                                    {Object.entries(product.specifications).map(([key, value], index) => (
+                                    {Object.entries(product.specifications)
+                                        .filter(([key]) => !UNVERIFIED_SPEC_KEYS.has(key))
+                                        .map(([key, value], index) => (
                                         <motion.div
                                             key={key}
                                             initial={{ opacity: 0, y: 10 }}
@@ -316,7 +259,9 @@ const ProductPage = () => {
 
                             {activeTab === 'features' && (
                                 <div className="tab-content-grid">
-                                    {product.features.map((feature, index) => (
+                                    {product.features
+                                        .filter((feature) => !UNVERIFIED_FEATURE_PATTERN.test(feature))
+                                        .map((feature, index) => (
                                         <motion.div
                                             key={index}
                                             initial={{ opacity: 0, x: -10 }}
@@ -345,161 +290,19 @@ const ProductPage = () => {
                                             <div className="shipping-icon-box">
                                                 <Package size={32} />
                                             </div>
-                                            <h3 className="shipping-title">Delivery Time</h3>
+                                            <h3 className="shipping-title">Shipping &amp; Returns</h3>
                                         </div>
-                                        <p className="shipping-text">Standard delivery: 5-7 business days. Express delivery: 2-3 business days.</p>
-                                    </motion.div>
-                                    <motion.div
-                                        initial={{ opacity: 0, y: 10 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ delay: 0.3 }}
-                                        className="shipping-card"
-                                    >
-                                        <div className="shipping-header">
-                                            <div className="shipping-icon-box">
-                                                <Info size={32} />
-                                            </div>
-                                            <h3 className="shipping-title">Return Policy</h3>
-                                        </div>
-                                        <p className="shipping-text">30-day return policy. Items must be unused and in original packaging.</p>
+                                        <p className="shipping-text">
+                                            Shipping options, delivery estimates and return policies are not
+                                            configured in this demo. No delivery or return promise is implied.
+                                        </p>
                                     </motion.div>
                                 </div>
                             )}
                         </motion.div>
                     </motion.div>
 
-                    {/* Customer Reviews Section */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 50 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true, amount: 0.2 }}
-                        transition={{ duration: 0.6, ease: "easeOut" }}
-                        className="product-reviews-section"
-                    >
-                        <h2 className="product-reviews-title">Customer Reviews</h2>
 
-                        {/* Rating Overview */}
-                        <div className="reviews-rating-overview">
-                            {/* Overall Rating */}
-                            <div className="reviews-overall-rating">
-                                <div className="reviews-rating-number">{product.rating}</div>
-                                <div className="reviews-stars-display">
-                                    {[...Array(5)].map((_, i) => (
-                                        <Star key={i} size={20} className="fill-yellow-400 text-yellow-400" />
-                                    ))}
-                                </div>
-                                <p className="reviews-count-text">Based on {product.reviews} reviews</p>
-                            </div>
-
-                            {/* Rating Distribution */}
-                            <div className="reviews-distribution">
-                                {[
-                                    { stars: 5, percentage: 75 },
-                                    { stars: 4, percentage: 15 },
-                                    { stars: 3, percentage: 5 },
-                                    { stars: 2, percentage: 3 },
-                                    { stars: 1, percentage: 2 }
-                                ].map((rating, idx) => (
-                                    <div key={idx} className="reviews-distribution-row">
-                                        <span className="reviews-distribution-label">{rating.stars} star</span>
-                                        <div className="reviews-distribution-bar">
-                                            <div
-                                                className="reviews-distribution-fill"
-                                                style={{ width: `${rating.percentage}%` }}
-                                            />
-                                        </div>
-                                        <span className="reviews-distribution-percentage">{rating.percentage}%</span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Individual Reviews */}
-                        <div className="reviews-list">
-                            {[
-                                {
-                                    name: "Sarah Johnson",
-                                    date: "November 15, 2025",
-                                    rating: 5,
-                                    verified: true,
-                                    title: "Exceptional sound quality",
-                                    review: "These headphones exceeded my expectations. The noise cancellation is phenomenal, and the sound quality is crisp and clear. I use them daily for work calls and music, and the battery life is incredible. Worth every penny!",
-                                    helpful: 24
-                                },
-                                {
-                                    name: "Michael Chen",
-                                    date: "November 10, 2025",
-                                    rating: 5,
-                                    verified: true,
-                                    title: "Perfect for travel",
-                                    review: "I travel frequently for business, and these have become essential. The foldable design is convenient, and the noise cancellation makes flights so much better. Comfortable for long periods too.",
-                                    helpful: 18
-                                },
-                                {
-                                    name: "Emma Davis",
-                                    date: "November 5, 2025",
-                                    rating: 4,
-                                    verified: true,
-                                    title: "Great product, minor issue",
-                                    review: "Overall, these are fantastic headphones. The sound quality is outstanding and they're very comfortable. Only wish the carrying case was slightly smaller for easier packing. Still highly recommend!",
-                                    helpful: 12
-                                },
-                                {
-                                    name: "James Wilson",
-                                    date: "October 28, 2025",
-                                    rating: 5,
-                                    verified: true,
-                                    title: "Best purchase this year",
-                                    review: "Switched from another premium brand and these are significantly better. The build quality feels premium, controls are intuitive, and the app integration is seamless. Customer service was also excellent.",
-                                    helpful: 31
-                                }
-                            ].map((review, idx) => (
-                                <div key={idx} className="review-card">
-                                    <div className="review-header">
-                                        <div className="review-author-info">
-                                            <div className="review-author-name-row">
-                                                <span className="review-author-name">{review.name}</span>
-                                                {review.verified && (
-                                                    <span className="review-verified-badge">
-                                                        Verified Purchase
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <div className="review-meta-row">
-                                                <div className="review-stars">
-                                                    {[...Array(5)].map((_, i) => (
-                                                        <Star
-                                                            key={i}
-                                                            size={14}
-                                                            className={i < review.rating ? 'fill-yellow-400 text-yellow-400' : 'fill-zinc-700 text-zinc-700'}
-                                                        />
-                                                    ))}
-                                                </div>
-                                                <span className="review-date">{review.date}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <h4 className="review-title">{review.title}</h4>
-                                    <p className="review-text">{review.review}</p>
-                                    <div className="review-actions">
-                                        <button className="review-action-btn">
-                                            Helpful ({review.helpful})
-                                        </button>
-                                        <button className="review-action-btn">
-                                            Report
-                                        </button>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-
-                        {/* Write Review Button */}
-                        <div className="write-review-container">
-                            <button className="write-review-btn">
-                                Write a Review
-                            </button>
-                        </div>
-                    </motion.div>
                 </div>
             </div>
         </div>

@@ -21,40 +21,46 @@
   --z-modal: 1600;
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+/* Element defaults belong to Tailwind's base layer so utility classes
+   (padding, margin, border, underline, ...) can still win the cascade.
+   Unlayered rules beat every layered rule regardless of specificity,
+   which previously zeroed Tailwind spacing utilities. */
+@layer base {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 
-body {
-  background-color: var(--color-bg);
-  color: var(--color-text);
-  font-family: var(--font-main);
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-main);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+
+  ul {
+    list-style: none;
+  }
+
+  button {
+    cursor: pointer;
+    border: none;
+    background: none;
+    font-family: inherit;
+    font-size: inherit;
+  }
 }
 
 html {
   scroll-behavior: smooth;
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
-  transition: color 0.2s;
-}
-
-ul {
-  list-style: none;
-}
-
-button {
-  cursor: pointer;
-  border: none;
-  background: none;
-  font-family: inherit;
-  font-size: inherit;
 }
 
 /* Layout Utilities */
@@ -64,32 +70,38 @@ button {
   padding: 0 1.5rem;
 }
 
-.flex {
-  display: flex;
-}
+/* Handwritten utilities live in the components layer so Tailwind's
+   utilities (including responsive variants like md:flex or md:block)
+   can override them. `.container` stays unlayered because it is brand
+   layout, not a utility. */
+@layer components {
+  .flex {
+    display: flex;
+  }
 
-.items-center {
-  align-items: center;
-}
+  .items-center {
+    align-items: center;
+  }
 
-.justify-between {
-  justify-content: space-between;
-}
+  .justify-between {
+    justify-content: space-between;
+  }
 
-.justify-center {
-  justify-content: center;
-}
+  .justify-center {
+    justify-content: center;
+  }
 
-.flex-col {
-  flex-direction: column;
-}
+  .flex-col {
+    flex-direction: column;
+  }
 
-.grid {
-  display: grid;
-}
+  .grid {
+    display: grid;
+  }
 
-.hidden {
-  display: none;
+  .hidden {
+    display: none;
+  }
 }
 
 @media (min-width: 768px) {

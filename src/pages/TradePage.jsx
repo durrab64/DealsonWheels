@@ -1,26 +1,60 @@
 import React, { useState } from 'react';
-import { Car, User, ArrowRight, Calendar, Gauge, CheckCircle, Star, ChevronDown } from 'lucide-react';
+import { useParams, Link } from 'react-router-dom';
+import { Car, User, ArrowRight, Calendar, Gauge, CheckCircle, Star, ChevronDown, MapPin, Info } from 'lucide-react';
 import './TradePage.css';
 import { formatMoney } from '../data/money';
 import SafeImage from '../components/SafeImage';
+import { getVehicleListing } from '../data/vehicleRepository';
+
+const INITIAL_FORM = {
+    make: '',
+    model: '',
+    year: '',
+    mileage: '',
+    value: '',
+    condition: 'Good',
+    fullName: '',
+    phone: '',
+    email: ''
+};
 
 export default function TradePage() {
-    const [formData, setFormData] = useState({
-        make: '',
-        model: '',
-        year: '',
-        mileage: '',
-        value: '',
-        condition: 'Good',
-        fullName: '',
-        phone: '',
-        email: ''
-    });
+    const { id } = useParams();
+    const [formData, setFormData] = useState(INITIAL_FORM);
+    const [submitted, setSubmitted] = useState(false);
+
+    // The route id resolves through the canonical vehicle repository; an
+    // unknown id renders a not-found state instead of a hardcoded car.
+    const listing = getVehicleListing(id);
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        alert('Trade-in request submitted! Our team will contact you shortly.');
+        // No trade-in backend exists in this demo: show feedback only.
+        setSubmitted(true);
     };
+
+    const update = (field) => (e) => setFormData({ ...formData, [field]: e.target.value });
+
+    if (!listing) {
+        return (
+            <div className="trade-page-container">
+                <div className="trade-card left" style={{ textAlign: 'center', alignItems: 'center', gap: '1rem' }}>
+                    <h1 className="car-title" style={{ marginBottom: 0 }}>Listing not found</h1>
+                    <p className="form-label" style={{ marginBottom: 0 }}>
+                        This vehicle does not exist or is no longer in the demo inventory.
+                    </p>
+                    <Link
+                        to="/buy-sell"
+                        className="trade-listing-link"
+                        style={{ marginTop: '1rem', marginBottom: 0 }}
+                    >
+                        Back to Buy &amp; Sell
+                        <ArrowRight size={16} />
+                    </Link>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <>
@@ -33,73 +67,79 @@ export default function TradePage() {
                             <div className="icon-box blue">
                                 <Car size={20} />
                             </div>
-                            <h3 className="section-title">Your Vehicle Details</h3>
+                            <h1 className="section-title">Your Vehicle Details</h1>
                         </div>
 
                         <div className="form-row">
                             <div className="form-group">
-                                <label className="form-label">Make</label>
+                                <label className="form-label" htmlFor="trade-make">Make</label>
                                 <input
+                                    id="trade-make"
                                     type="text"
                                     placeholder="e.g. Toyota"
                                     className="form-input"
                                     value={formData.make}
-                                    onChange={(e) => setFormData({ ...formData, make: e.target.value })}
+                                    onChange={update('make')}
                                 />
                             </div>
                             <div className="form-group">
-                                <label className="form-label">Model</label>
+                                <label className="form-label" htmlFor="trade-model">Model</label>
                                 <input
+                                    id="trade-model"
                                     type="text"
                                     placeholder="e.g. Corolla Altis"
                                     className="form-input"
                                     value={formData.model}
-                                    onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+                                    onChange={update('model')}
                                 />
                             </div>
                         </div>
 
                         <div className="form-row">
                             <div className="form-group">
-                                <label className="form-label">Year</label>
+                                <label className="form-label" htmlFor="trade-year">Year</label>
                                 <input
+                                    id="trade-year"
                                     type="text"
                                     placeholder="e.g. 2019"
                                     className="form-input"
                                     value={formData.year}
-                                    onChange={(e) => setFormData({ ...formData, year: e.target.value })}
+                                    onChange={update('year')}
                                 />
                             </div>
                             <div className="form-group">
-                                <label className="form-label">Mileage (km)</label>
+                                <label className="form-label" htmlFor="trade-mileage">Mileage (km)</label>
                                 <input
+                                    id="trade-mileage"
                                     type="text"
                                     placeholder="e.g. 45,000"
                                     className="form-input"
                                     value={formData.mileage}
-                                    onChange={(e) => setFormData({ ...formData, mileage: e.target.value })}
+                                    onChange={update('mileage')}
                                 />
                             </div>
                         </div>
 
                         <div className="form-row">
                             <div className="form-group">
-                                <label className="form-label">Estimated Value (Rs)</label>
+                                <label className="form-label" htmlFor="trade-value">Estimated Value (Rs)</label>
                                 <input
+                                    id="trade-value"
                                     type="text"
                                     placeholder="e.g. 3,500,000"
                                     className="form-input"
                                     value={formData.value}
-                                    onChange={(e) => setFormData({ ...formData, value: e.target.value })}
+                                    onChange={update('value')}
                                 />
                             </div>
                             <div className="form-group">
-                                <label className="form-label">Condition</label>
+                                <label className="form-label" htmlFor="trade-condition">Condition</label>
                                 <div style={{ position: 'relative' }}>
                                     <select
+                                        id="trade-condition"
                                         className="form-select"
                                         value={formData.condition}
-                                        onChange={(e) => setFormData({ ...formData, condition: e.target.value })}
+                                        onChange={update('condition')}
                                     >
                                         <option>Good</option>
                                         <option>Excellent</option>
@@ -116,65 +156,77 @@ export default function TradePage() {
                             <div className="icon-box purple">
                                 <User size={20} />
                             </div>
-                            <h3 className="section-title">Contact Information</h3>
+                            <h2 className="section-title">Contact Information</h2>
                         </div>
 
                         <div className="form-group">
-                            <label className="form-label">Full Name</label>
+                            <label className="form-label" htmlFor="trade-name">Full Name</label>
                             <input
+                                id="trade-name"
                                 type="text"
                                 placeholder="Your Name"
                                 className="form-input"
                                 value={formData.fullName}
-                                onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                                onChange={update('fullName')}
                             />
                         </div>
 
                         <div className="form-row">
                             <div className="form-group">
-                                <label className="form-label">Phone Number</label>
+                                <label className="form-label" htmlFor="trade-phone">Phone Number</label>
                                 <input
+                                    id="trade-phone"
                                     type="tel"
                                     placeholder="0300-1234567"
                                     className="form-input"
                                     value={formData.phone}
-                                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                                    onChange={update('phone')}
                                 />
                             </div>
                             <div className="form-group">
-                                <label className="form-label">Email Address</label>
+                                <label className="form-label" htmlFor="trade-email">Email Address</label>
                                 <input
+                                    id="trade-email"
                                     type="email"
                                     placeholder="you@example.com"
                                     className="form-input"
                                     value={formData.email}
-                                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                    onChange={update('email')}
                                 />
                             </div>
                         </div>
 
-                        <button className="submit-btn" onClick={handleSubmit}>
+                        <div aria-live="polite">
+                            {submitted && (
+                                <p className="trade-demo-message">
+                                    <Info size={16} aria-hidden="true" />
+                                    Demo only - your trade-in request was not sent and no offer was created.
+                                </p>
+                            )}
+                        </div>
+
+                        <button type="button" className="submit-btn" onClick={handleSubmit}>
                             Submit Trade-In Request
                             <ArrowRight size={20} />
                         </button>
                     </div>
 
-                    {/* Right Column - Trading For Card */}
+                    {/* Right Column - Trading For Card (real demo listing) */}
                     <div className="trade-card right">
                         <div className="glow-purple"></div>
                         <div className="glow-blue"></div>
 
                         <div className="trading-for-header">
                             <div className="trading-label">Trading For</div>
-                            <h2 className="car-title">Toyota Raize 2020</h2>
-                            <div className="price-badge">{formatMoney({ currency: 'PKR', amountMinor: 638400000 })}</div>
+                            <h2 className="car-title">{listing.name}</h2>
+                            <div className="price-badge">{formatMoney(listing.price)}</div>
                         </div>
 
                         <div className="car-image-container">
                             <div className="car-image-wrapper">
                                 <SafeImage
-                                    src="https://images.unsplash.com/photo-1619767886558-efdc259cde1a?w=800&q=80"
-                                    alt="Toyota Raize 2020"
+                                    src={listing.image}
+                                    alt={listing.name}
                                     className="car-image"
                                 />
                                 <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, #111029, transparent)' }}></div>
@@ -186,7 +238,7 @@ export default function TradePage() {
                                 <Calendar size={20} color="#60A5FA" />
                                 Year
                             </div>
-                            <div className="detail-value">2020</div>
+                            <div className="detail-value">{listing.year}</div>
                         </div>
 
                         <div className="detail-row">
@@ -194,7 +246,7 @@ export default function TradePage() {
                                 <Gauge size={20} color="#C084FC" />
                                 Mileage
                             </div>
-                            <div className="detail-value">0 km</div>
+                            <div className="detail-value">{listing.mileage}</div>
                         </div>
 
                         <div className="detail-row">
@@ -202,8 +254,21 @@ export default function TradePage() {
                                 <CheckCircle size={20} color="#4ADE80" />
                                 Condition
                             </div>
-                            <div className="detail-value green">New</div>
+                            <div className="detail-value green">{listing.condition}</div>
                         </div>
+
+                        <div className="detail-row">
+                            <div className="detail-label">
+                                <MapPin size={20} color="#F472B6" />
+                                Location
+                            </div>
+                            <div className="detail-value">{listing.location}</div>
+                        </div>
+
+                        <Link to={`/category/cars/used/${listing.id}`} className="trade-listing-link">
+                            View listing
+                            <ArrowRight size={16} />
+                        </Link>
 
                         <div className="warning-box">
                             <div className="warning-content">
@@ -222,24 +287,24 @@ export default function TradePage() {
                         <div className="feature-icon-wrapper blue">
                             <CheckCircle size={32} />
                         </div>
-                        <h4 className="feature-title">Best Value Guaranteed</h4>
-                        <p className="feature-desc">We offer the most competitive trade-in values in the market</p>
+                        <h2 className="feature-title">Transparent Pricing</h2>
+                        <p className="feature-desc">Listing prices come from the local demo inventory - nothing is estimated online.</p>
                     </div>
 
                     <div className="feature-card">
                         <div className="feature-icon-wrapper purple">
                             <Car size={32} />
                         </div>
-                        <h4 className="feature-title">Quick Inspection</h4>
-                        <p className="feature-desc">Fast and professional vehicle inspection process</p>
+                        <h2 className="feature-title">Inspection First</h2>
+                        <p className="feature-desc">A final trade value is only confirmed after a physical inspection.</p>
                     </div>
 
                     <div className="feature-card">
                         <div className="feature-icon-wrapper green">
                             <ArrowRight size={32} />
                         </div>
-                        <h4 className="feature-title">Instant Upgrade</h4>
-                        <p className="feature-desc">Seamless transition to your new vehicle today</p>
+                        <h2 className="feature-title">Demo Only</h2>
+                        <p className="feature-desc">This storefront does not process trades or send requests.</p>
                     </div>
                 </div>
             </div>

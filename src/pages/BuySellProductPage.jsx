@@ -1,21 +1,13 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ChevronRight, ShoppingCart, Star, Package, Truck, Shield, Check, Info, User, MapPin, Calendar, Gauge, Activity, ArrowLeftRight } from 'lucide-react';
-import { motion, useInView } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { getVehicleById } from '../data/vehicleRepository';
 import { formatMoney } from '../data/money';
 
 const BuySellProductPage = () => {
     const { id } = useParams();
     const [activeTab, setActiveTab] = useState('specifications');
-
-    // Refs for scroll animations
-    const tabsRef = useRef(null);
-    const reviewsRef = useRef(null);
-
-    // Check if elements are in view
-    const tabsInView = useInView(tabsRef, { once: true, amount: 0.1 });
-    const reviewsInView = useInView(reviewsRef, { once: true, amount: 0.1 });
 
     useEffect(() => {
         window.scrollTo(0, 0);
@@ -31,8 +23,6 @@ const BuySellProductPage = () => {
 
         return {
             ...car,
-            rating: 4.8,
-            reviews: car.reviewsList ? car.reviewsList.length : 0,
             categoryTitle: "Buy & Sell",
             childName: "Used Cars"
         };
@@ -166,7 +156,7 @@ const BuySellProductPage = () => {
                                         { icon: Calendar, text: product.year, label: "Year" },
                                         { icon: Gauge, text: product.mileage, label: "Mileage" },
                                         { icon: Activity, text: product.condition, label: "Condition" },
-                                        { icon: Shield, text: 'Verified', label: "Status" }
+                                        { icon: Shield, text: 'Demo listing', label: "Status" }
                                     ].map((item, index) => (
                                         <motion.div
                                             key={index}
@@ -292,9 +282,9 @@ const BuySellProductPage = () => {
                                             <div className="shipping-icon-box">
                                                 <User size={32} />
                                             </div>
-                                            <h3 className="shipping-title">Verified Seller</h3>
+                                            <h3 className="shipping-title">Seller Contact</h3>
                                         </div>
-                                        <p className="shipping-text">This seller has been verified by our team. Identity and contact details are confirmed.</p>
+                                        <p className="shipping-text">Seller identity and contact details are demo placeholders - they have not been verified.</p>
                                     </motion.div>
                                     <motion.div
                                         initial={{ opacity: 0, y: 10 }}
@@ -322,7 +312,7 @@ const BuySellProductPage = () => {
                                             </div>
                                             <h3 className="shipping-title">Inspection Report</h3>
                                         </div>
-                                        <p className="shipping-text">Available upon request. 200+ point inspection check passed.</p>
+                                        <p className="shipping-text">No inspection report is available for this demo listing.</p>
                                     </motion.div>
                                 </div>
                             )}
@@ -338,42 +328,9 @@ const BuySellProductPage = () => {
                         className="product-reviews-section"
                     >
                         <h2 className="product-reviews-title">Customer Reviews</h2>
-
-                        {/* Rating Overview */}
-                        <div className="reviews-rating-overview">
-                            {/* Overall Rating */}
-                            <div className="reviews-overall-rating">
-                                <div className="reviews-rating-number">{product.rating}</div>
-                                <div className="reviews-stars-display">
-                                    {[...Array(5)].map((_, i) => (
-                                        <Star key={i} size={20} className="fill-yellow-400 text-yellow-400" />
-                                    ))}
-                                </div>
-                                <p className="reviews-count-text">Based on {product.reviews} reviews</p>
-                            </div>
-
-                            {/* Rating Distribution */}
-                            <div className="reviews-distribution">
-                                {[
-                                    { stars: 5, percentage: 75 },
-                                    { stars: 4, percentage: 15 },
-                                    { stars: 3, percentage: 5 },
-                                    { stars: 2, percentage: 3 },
-                                    { stars: 1, percentage: 2 }
-                                ].map((rating, idx) => (
-                                    <div key={idx} className="reviews-distribution-row">
-                                        <span className="reviews-distribution-label">{rating.stars} star</span>
-                                        <div className="reviews-distribution-bar">
-                                            <div
-                                                className="reviews-distribution-fill"
-                                                style={{ width: `${rating.percentage}%` }}
-                                            />
-                                        </div>
-                                        <span className="reviews-distribution-percentage">{rating.percentage}%</span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
+                        <p className="shipping-text" style={{ marginTop: '-1rem', marginBottom: '1.5rem' }}>
+                            Sample reviews from demo data - not real customer feedback.
+                        </p>
 
                         {/* Individual Reviews */}
                         <div className="reviews-list">
@@ -383,11 +340,7 @@ const BuySellProductPage = () => {
                                         <div className="review-author-info">
                                             <div className="review-author-name-row">
                                                 <span className="review-author-name">{review.name}</span>
-                                                {review.verified && (
-                                                    <span className="review-verified-badge">
-                                                        Verified Purchase
-                                                    </span>
-                                                )}
+
                                             </div>
                                             <div className="review-meta-row">
                                                 <div className="review-stars">

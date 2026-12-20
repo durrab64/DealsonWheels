@@ -350,3 +350,37 @@
     border-radius: 50%;
     pointer-events: none;
 }
+/* CP18.2 - demo feedback and listing link */
+.trade-demo-message {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+    padding: 12px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 12px;
+    color: #D1D5DB;
+    font-size: 13px;
+}
+
+.trade-listing-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 12px;
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 14px;
+    position: relative;
+    z-index: 10;
+    transition: background 0.2s;
+}
+
+.trade-listing-link:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
