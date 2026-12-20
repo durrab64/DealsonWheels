@@ -6,6 +6,8 @@ const catalog = vi.hoisted(() => ({ getCategory: vi.fn() }));
 
 vi.mock('../data/catalogRepository', () => ({
   getCategory: (...args) => catalog.getCategory(...args),
+  // No spotlight product in these tests.
+  getGeneratedProducts: () => [],
 }));
 vi.mock('../components/Hero', () => ({ default: () => <div>Hero section</div> }));
 vi.mock('../components/CategorySection', () => ({

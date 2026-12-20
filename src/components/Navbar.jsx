@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Search, ChevronDown, ShoppingBag, User, LogOut, Menu, X } from 'lucide-react';
+import { Search, ChevronDown, ShoppingBag, User, LogOut, Menu, X, Package, Bell } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCart } from '../context/CartContext';
@@ -227,8 +227,8 @@ const Navbar = () => {
             />
           </div>
 
-          {/* Desktop Navigation */}
-          <div className="nav-links">
+          {/* Primary category navigation (desktop) */}
+          <div className="nav-primary">
             <div className="nav-item">
               <Link to="/">Home</Link>
             </div>
@@ -288,10 +288,17 @@ const Navbar = () => {
               </div>
             ))}
 
+          </div>
+
+          {/* Shopping & account actions */}
+          <div className="nav-actions">
             {/* User Menu */}
-            <div className="relative">
+            <div className="relative nav-account">
               <button
-                className="btn btn-icon"
+                className="nav-action-btn"
+                aria-label="Account"
+                aria-haspopup="menu"
+                aria-expanded={isUserMenuOpen}
                 onClick={() => user ? setIsUserMenuOpen(!isUserMenuOpen) : openLogin()}
                 onBlur={() => setTimeout(() => setIsUserMenuOpen(false), 200)}
               >
@@ -335,38 +342,40 @@ const Navbar = () => {
               </AnimatePresence>
             </div>
 
-            {/* Orders Link */}
+            {/* Orders */}
             <Link
               to="/orders"
-              className="btn btn-outline"
+              className="nav-action-btn nav-orders"
               aria-label="My Orders"
             >
-              <span>Orders</span>
+              <Package size={19} aria-hidden="true" />
             </Link>
 
-            {/* Notifications Link */}
+            {/* Alerts */}
             <Link
               to="/notifications"
-              className="btn btn-outline"
+              className="nav-action-btn nav-alerts"
               aria-label="Notifications"
             >
-              <span>Alerts</span>
+              <Bell size={19} aria-hidden="true" />
             </Link>
 
-            {/* Cart Button */}
+            {/* Cart */}
             <button
               type="button"
               onClick={toggleCart}
-              className="btn btn-primary relative"
+              className="nav-action-btn nav-cart-btn"
               aria-label="Open cart"
               aria-haspopup="dialog"
               aria-expanded={isCartOpen}
               aria-controls="cart-drawer"
             >
-              <span>Cart</span>
-              <ShoppingBag size={16} aria-hidden="true" />
+              <ShoppingBag size={18} aria-hidden="true" />
               {cartCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs font-bold flex items-center justify-center rounded-full border-2 border-black">
+                <span
+                  className="nav-cart-count"
+                  aria-hidden="true"
+                >
                   {cartCount}
                 </span>
               )}
@@ -420,7 +429,7 @@ const Navbar = () => {
                   ref={mobileMenuCloseRef}
                   onClick={closeMobileMenu}
                   className="mobile-menu-close"
-                  aria-label="Close menu"
+                  aria-label="Close navigation menu"
                 >
                   <X size={24} />
                 </button>

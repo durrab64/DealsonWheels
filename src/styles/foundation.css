@@ -1,0 +1,915 @@
+/* =====================================================================
+   DealsOnWheels design foundation (P3-CP17)
+   Shared tokens and primitives for the storefront and admin surfaces.
+   Brand palette is unchanged: black, white and greys.
+   Loaded after index.css so these primitives can refine legacy styles.
+   ===================================================================== */
+
+:root {
+  --dow-bg: #050505;
+  --dow-surface: #101010;
+  --dow-surface-2: #171717;
+  --dow-surface-3: #202020;
+  --dow-border: rgba(255, 255, 255, 0.1);
+  --dow-border-strong: rgba(255, 255, 255, 0.2);
+  --dow-text: #ffffff;
+  --dow-text-muted: #a1a1aa;
+  --dow-text-faint: #71717a;
+  --dow-radius-sm: 8px;
+  --dow-radius: 14px;
+  --dow-radius-lg: 22px;
+  --dow-space-1: 0.25rem;
+  --dow-space-2: 0.5rem;
+  --dow-space-3: 0.75rem;
+  --dow-space-4: 1rem;
+  --dow-space-5: 1.5rem;
+  --dow-space-6: 2rem;
+  --dow-space-7: 3rem;
+  --dow-space-8: 4.5rem;
+  --dow-max-width: 1280px;
+  --dow-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+  --dow-transition: 180ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ---- Layout --------------------------------------------------------- */
+
+.ds-shell {
+  width: 100%;
+  max-width: var(--dow-max-width);
+  margin: 0 auto;
+  padding: 0 var(--dow-space-4);
+}
+
+@media (min-width: 768px) {
+  .ds-shell {
+    padding: 0 var(--dow-space-5);
+  }
+}
+
+.ds-section {
+  padding: var(--dow-space-7) 0;
+}
+
+@media (min-width: 768px) {
+  .ds-section {
+    padding: var(--dow-space-8) 0;
+  }
+}
+
+/* ---- Typography ----------------------------------------------------- */
+
+.ds-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dow-text-faint);
+}
+
+.ds-eyebrow::before {
+  content: '';
+  width: 26px;
+  height: 1px;
+  background: var(--dow-text-faint);
+}
+
+.ds-title {
+  font-size: clamp(1.5rem, 3vw, 2.4rem);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--dow-text);
+  margin: 0.5rem 0;
+}
+
+.ds-lede {
+  max-width: 62ch;
+  color: var(--dow-text-muted);
+  font-size: 0.98rem;
+  line-height: 1.65;
+}
+
+.ds-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--dow-space-4);
+  margin-bottom: var(--dow-space-5);
+}
+
+/* ---- Surfaces ------------------------------------------------------- */
+
+.ds-panel {
+  background: var(--dow-surface);
+  border: 1px solid var(--dow-border);
+  border-radius: var(--dow-radius);
+  padding: var(--dow-space-5);
+}
+
+.ds-card {
+  background: var(--dow-surface-2);
+  border: 1px solid var(--dow-border);
+  border-radius: var(--dow-radius);
+  overflow: hidden;
+  transition: border-color var(--dow-transition), transform var(--dow-transition);
+}
+
+.ds-card:hover {
+  border-color: var(--dow-border-strong);
+  transform: translateY(-2px);
+}
+
+/* ---- Buttons -------------------------------------------------------- */
+
+.ds-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 42px;
+  padding: 0.6rem 1.2rem;
+  border-radius: 999px;
+  border: 1px solid var(--dow-border-strong);
+  background: transparent;
+  color: var(--dow-text);
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: background var(--dow-transition), color var(--dow-transition), border-color var(--dow-transition);
+}
+
+.ds-btn--primary {
+  background: #ffffff;
+  color: #000000;
+  border-color: #ffffff;
+}
+
+.ds-btn--primary:hover {
+  background: #e5e5e5;
+}
+
+.ds-btn--ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ds-btn--danger {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+.ds-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---- Forms ---------------------------------------------------------- */
+
+.ds-input,
+.ds-select,
+.ds-textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 0.55rem 0.8rem;
+  background: var(--dow-surface-2);
+  border: 1px solid var(--dow-border-strong);
+  border-radius: var(--dow-radius-sm);
+  color: var(--dow-text);
+  font-size: 0.92rem;
+}
+
+.ds-input:focus,
+.ds-select:focus,
+.ds-textarea:focus {
+  outline: 2px solid #ffffff;
+  outline-offset: 1px;
+}
+
+/* ---- Badges --------------------------------------------------------- */
+
+.ds-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--dow-border);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dow-text-muted);
+  white-space: nowrap;
+}
+
+/* ---- Tables --------------------------------------------------------- */
+
+.ds-table-wrap,
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--dow-border);
+  border-radius: var(--dow-radius);
+}
+
+.ds-table,
+.admin-page .orders-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.ds-table th,
+.admin-page .orders-table th {
+  text-align: left;
+  padding: 0.85rem 0.9rem;
+  color: var(--dow-text-faint);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--dow-border);
+  white-space: nowrap;
+}
+
+.ds-table td,
+.admin-page .orders-table td {
+  padding: 0.8rem 0.9rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  vertical-align: middle;
+}
+
+.ds-table tr:last-child td,
+.admin-page .orders-table tr:last-child td {
+  border-bottom: none;
+}
+
+.ds-table tbody tr:hover,
+.admin-page .orders-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+/* ---- Admin page header ---------------------------------------------- */
+
+.admin-page > h1 {
+  font-size: clamp(1.4rem, 2.5vw, 1.9rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.4rem;
+}
+
+.admin-page > h1::after {
+  content: '';
+  display: block;
+  width: 44px;
+  height: 3px;
+  margin-top: 0.6rem;
+  background: #ffffff;
+  border-radius: 2px;
+}
+
+.admin-page .link-btn {
+  color: #e4e4e7;
+}
+
+/* ---- Cinematic hero (homepage) -------------------------------------- */
+
+.nf-hero {
+  position: relative;
+  min-height: clamp(520px, 82vh, 760px);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  isolation: isolate;
+  border-bottom: 1px solid var(--dow-border);
+}
+
+.nf-hero-media {
+  position: absolute;
+  inset: 0;
+  background-color: #050505;
+  background-size: cover;
+  background-position: center 40%;
+  filter: grayscale(100%) contrast(120%) brightness(0.85);
+  transform: scale(1.02);
+  z-index: -2;
+}
+
+.nf-hero-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.25) 100%),
+    linear-gradient(0deg, #000000 0%, rgba(0, 0, 0, 0.35) 35%, rgba(0, 0, 0, 0.15) 100%);
+}
+
+.nf-hero-inner {
+  width: 100%;
+  padding-top: 7rem;
+  padding-bottom: 3.5rem;
+}
+
+.nf-hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #d4d4d8;
+}
+
+.nf-hero-kicker::before {
+  content: '';
+  width: 34px;
+  height: 1px;
+  background: #fff;
+}
+
+.nf-hero-title {
+  margin: 1rem 0;
+  font-size: clamp(2.6rem, 8vw, 6rem);
+  line-height: 0.92;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  max-width: 14ch;
+}
+
+.nf-hero-title .nf-hero-title-accent {
+  display: block;
+  color: transparent;
+  -webkit-text-stroke: 1.5px #ffffff;
+}
+
+.nf-hero-sub {
+  max-width: 52ch;
+  color: #d4d4d8;
+  font-size: clamp(0.95rem, 1.6vw, 1.1rem);
+  line-height: 1.6;
+  margin-bottom: 1.6rem;
+}
+
+.nf-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 2.4rem;
+}
+
+.nf-hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.6rem;
+  margin: 0;
+  padding-top: 1.4rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  max-width: 640px;
+}
+
+.nf-hero-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.nf-hero-stats dt {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.nf-hero-stats dd {
+  margin: 0;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #a1a1aa;
+}
+
+@media (max-width: 640px) {
+  .nf-hero {
+    min-height: 78vh;
+  }
+  .nf-hero-inner {
+    padding-top: 6rem;
+    padding-bottom: 2.25rem;
+  }
+  .nf-hero-stats {
+    gap: 1rem;
+  }
+}
+
+/* ---- Homepage ticker ------------------------------------------------ */
+
+.home-ticker {
+  overflow: hidden;
+  border-top: 1px solid var(--dow-border);
+  border-bottom: 1px solid var(--dow-border);
+  background: #0a0a0a;
+  padding: 0.8rem 0;
+}
+
+.home-ticker-track {
+  display: flex;
+  gap: 2.5rem;
+  white-space: nowrap;
+  width: max-content;
+  animation: home-ticker-scroll 36s linear infinite;
+}
+
+.home-ticker span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #d4d4d8;
+}
+
+.home-ticker span::after {
+  content: '\2022';
+  margin-left: 2.5rem;
+  color: #52525b;
+}
+
+@keyframes home-ticker-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-ticker-track {
+    animation: none;
+  }
+}
+
+/* ---- Homepage editorial spotlight ----------------------------------- */
+
+.home-spotlight {
+  display: grid;
+  gap: 0;
+  border: 1px solid var(--dow-border);
+  border-radius: var(--dow-radius-lg);
+  overflow: hidden;
+  background: var(--dow-surface);
+}
+
+@media (min-width: 900px) {
+  .home-spotlight {
+    grid-template-columns: 1.15fr 1fr;
+  }
+}
+
+.home-spotlight-media {
+  position: relative;
+  min-height: 320px;
+  background: #0a0a0a;
+}
+
+.home-spotlight-media > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.home-spotlight-body {
+  padding: clamp(1.5rem, 4vw, 3rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.9rem;
+}
+
+.home-spotlight-price {
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+/* ---- Small storefront refinements ----------------------------------- */
+
+.product-card,
+.category-card-enhanced {
+  border-radius: var(--dow-radius);
+}
+
+.search-results-dropdown {
+  border-radius: var(--dow-radius) !important;
+}
+
+/* Navbar refits */
+.navbar {
+  border-bottom: 1px solid var(--dow-border);
+}
+
+.search-results-dropdown {
+  max-width: calc(100vw - 2rem);
+}
+
+/* Anchor targets must clear the fixed navbar */
+#exterior,
+#interior,
+#tech {
+  scroll-margin-top: 96px;
+}
+
+@media (max-width: 480px) {
+  .ds-section {
+    padding: 2.25rem 0;
+  }
+  .ds-btn {
+    min-height: 44px;
+  }
+}
+
+/* =====================================================================
+   P3-CP17.1A - homepage refinement & responsive polish
+   ===================================================================== */
+
+/* ---- Hero: readability, composition, hierarchy ---------------------- */
+
+.nf-hero {
+  min-height: clamp(560px, 88vh, 800px);
+}
+
+.nf-hero-media {
+  background-position: center 38%;
+  filter: grayscale(100%) contrast(112%) brightness(0.98);
+  transform: scale(1.03);
+}
+
+.nf-hero-scrim {
+  background:
+    radial-gradient(120% 95% at 16% 42%, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.42) 52%, rgba(0, 0, 0, 0.12) 100%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.62) 44%, rgba(0, 0, 0, 0.22) 100%),
+    linear-gradient(0deg, #000000 0%, rgba(0, 0, 0, 0.4) 32%, rgba(0, 0, 0, 0.08) 100%);
+}
+
+.nf-hero-title {
+  text-shadow: 0 14px 44px rgba(0, 0, 0, 0.85);
+}
+
+.nf-hero-title-accent {
+  text-shadow: none;
+}
+
+.nf-hero-sub {
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+
+.nf-hero-stats {
+  gap: 0;
+  padding-top: 1.6rem;
+  border-top-color: rgba(255, 255, 255, 0.18);
+}
+
+.nf-hero-stats div {
+  padding-right: 2.2rem;
+}
+
+.nf-hero-stats div + div {
+  padding-left: 2.2rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.nf-hero-stats dt {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.nf-hero-stats dd {
+  font-size: 0.66rem;
+  margin-top: 0.35rem;
+}
+
+.nf-hero-actions .ds-btn {
+  min-width: 170px;
+}
+
+.ds-btn--primary {
+  transition: transform var(--dow-transition), box-shadow var(--dow-transition), background var(--dow-transition);
+}
+
+.ds-btn--primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 32px rgba(255, 255, 255, 0.16);
+}
+
+@media (max-width: 640px) {
+  .nf-hero-stats div {
+    padding-right: 1rem;
+  }
+  .nf-hero-stats div + div {
+    padding-left: 1rem;
+  }
+  .nf-hero-stats dt {
+    font-size: 1.25rem;
+  }
+  .nf-hero-actions .ds-btn {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+}
+
+/* Navbar proportions are defined in the CP17.1A.1 navigation section. */
+
+/* ---- Homepage rhythm ------------------------------------------------ */
+
+.home-ticker {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+
+.home-category-band .category-section {
+  padding: 3.25rem 0;
+}
+
+.home-category-band:first-of-type .category-section {
+  border-top: none;
+}
+
+.category-section .section-header {
+  margin-bottom: 1.75rem;
+}
+
+.category-section .section-title {
+  font-size: clamp(1.6rem, 2.6vw, 2.3rem);
+}
+
+.home-spotlight-section {
+  padding-top: 2.25rem;
+  padding-bottom: 3.5rem;
+}
+
+/* ---- Category showcase --------------------------------------------- */
+
+.category-grid-static {
+  gap: 1.15rem;
+}
+
+.category-card-image-wrapper-enhanced {
+  aspect-ratio: 4 / 3;
+}
+
+.category-card-image-enhanced {
+  transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.category-card-enhanced:hover .category-card-image-enhanced {
+  transform: scale(1.06);
+}
+
+.category-card-title-enhanced {
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+}
+
+/* ---- Featured spotlight -------------------------------------------- */
+
+.home-spotlight {
+  grid-template-columns: 1.05fr 1fr;
+}
+
+.home-spotlight-media {
+  min-height: 380px;
+}
+
+.home-spotlight-body {
+  gap: 1rem;
+}
+
+.home-spotlight-price {
+  font-size: 1.6rem;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 899px) {
+  .home-spotlight {
+    grid-template-columns: 1fr;
+  }
+  .home-spotlight-media {
+    min-height: 0;
+    aspect-ratio: 16 / 10;
+  }
+}
+
+@media (max-width: 480px) {
+  .home-category-band .category-section {
+    padding: 2.25rem 0;
+  }
+  .home-spotlight-media {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+/* =====================================================================
+   P3-CP17.1A.1 - global navigation redesign
+   Brand | search | primary nav | shopping actions
+   ===================================================================== */
+
+:root {
+  --nav-control: 40px;
+}
+
+.navbar {
+  background-color: rgba(0, 0, 0, 0.92);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.nav-content {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "brand search actions menu";
+  align-items: center;
+  column-gap: 1rem;
+}
+
+.logo {
+  grid-area: brand;
+}
+
+/* Primary links live in the drawer below the desktop breakpoint. */
+.nav-primary {
+  display: none;
+}
+
+.search-bar {
+  grid-area: search;
+  margin: 0;
+  max-width: none;
+}
+
+.nav-actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mobile-menu-btn {
+  grid-area: menu;
+}
+
+/* Compact action buttons */
+.nav-action-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: var(--nav-control);
+  height: var(--nav-control);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  text-decoration: none;
+}
+
+.nav-action-btn:hover,
+.nav-action-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+/* Cart stays the prominent action */
+.nav-cart-btn {
+  width: auto;
+  min-width: 58px;
+  padding: 0 0.95rem;
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #000000;
+}
+
+.nav-cart-btn:hover,
+.nav-cart-btn:focus-visible {
+  background: #e5e5e5;
+  border-color: #e5e5e5;
+  color: #000000;
+}
+
+.nav-cart-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #000000;
+}
+
+/* Tablet / mobile: icon actions only, primary nav moves to the drawer */
+@media (max-width: 1024px) {
+  .nav-account,
+  .nav-orders,
+  .nav-alerts {
+    display: none;
+  }
+}
+
+/* Desktop */
+@media (min-width: 1025px) {
+  :root {
+    --header-height: 88px;
+  }
+
+  .logo img {
+    height: 156px;
+  }
+
+  .nav-content {
+    grid-template-columns: auto minmax(240px, 520px) auto auto;
+    grid-template-areas: "brand search nav actions";
+    column-gap: 1.75rem;
+  }
+
+  .nav-primary {
+    grid-area: nav;
+    display: flex;
+    align-items: center;
+    gap: 1.4rem;
+    white-space: nowrap;
+  }
+
+  .nav-primary .nav-item {
+    font-size: 0.88rem;
+    letter-spacing: 0.01em;
+  }
+
+  .nav-primary .nav-item a {
+    color: #d4d4d8;
+    padding: 0.6rem 0;
+  }
+
+  .nav-primary .nav-item a:hover {
+    color: #ffffff;
+  }
+
+  .search-input {
+    padding-top: 0.7rem;
+    padding-bottom: 0.7rem;
+    font-size: 0.95rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  .nav-primary {
+    gap: 1.75rem;
+  }
+
+  .nav-content {
+    column-gap: 2.25rem;
+  }
+}
+
+/* Intermediate desktop: tighten before anything can wrap */
+@media (min-width: 1025px) and (max-width: 1179px) {
+  .nav-primary {
+    gap: 0.9rem;
+  }
+
+  .nav-primary .nav-item {
+    font-size: 0.8rem;
+  }
+
+  .nav-content {
+    grid-template-columns: auto minmax(180px, 1fr) auto auto;
+    column-gap: 1rem;
+  }
+
+  .nav-cart-btn {
+    min-width: 48px;
+    padding: 0 0.7rem;
+  }
+}
+
+/* Mobile: no page overflow from the header */
+@media (max-width: 480px) {
+  .nav-content {
+    column-gap: 0.6rem;
+  }
+
+  .nav-cart-btn {
+    min-width: 48px;
+    padding: 0 0.7rem;
+  }
+}

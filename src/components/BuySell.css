@@ -100,33 +100,10 @@
     margin: auto;
 }
 
-/* Specific Optical Adjustments */
-/* Car Icon - usually looks fine centered */
-.premium-item .feature-icon-wrapper,
-.premium-item .feature-text {
-    transform: translateX(15px);
-}
-
-.feature-icon-wrapper .icon-car {
-    transform: none;
-}
-
-/* Dollar Sign - Needs to be moved down and scaled slightly */
-.dollar-wrapper {
-    transform: translateX(-30px);
-}
-
-.dollar-wrapper+.feature-text {
-    transform: translateX(-60px);
-}
-
-.feature-icon-wrapper .icon-dollar {
-    transform: translate(-0.5px, 2px) scale(0.9);
-}
-
-/* Refresh Icon - usually looks fine centered */
-.feature-icon-wrapper .icon-refresh {
-    transform: none;
+/* Icons stay in the normal flex flow. The previous per-icon translate()
+   offsets pulled the dollar icon over the "Best Market Value" heading. */
+.feature-icon-wrapper {
+    flex-shrink: 0;
 }
 
 .feature-text h3 {

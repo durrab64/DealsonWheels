@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { getAuth } from 'firebase/auth'
 import './index.css'
+import './styles/foundation.css'
 
 const root = createRoot(document.getElementById('root'))
 
