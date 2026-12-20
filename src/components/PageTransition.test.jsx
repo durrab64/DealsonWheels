@@ -1,9 +1,11 @@
 import React from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import PageTransition from './PageTransition'
+
+afterEach(cleanup)
 
 const TransitionedSearch = () => {
   const [searchParams] = useSearchParams()
@@ -21,6 +23,12 @@ const Harness = () => {
       <button type="button" onClick={() => navigate('/category/exterior?q=updated')}>
         Change query
       </button>
+      <button type="button" onClick={() => navigate('/category/exterior')}>
+        Clear query
+      </button>
+      <button type="button" onClick={() => navigate(-1)}>
+        Go back
+      </button>
       <p data-testid="current-search">{currentSearch}</p>
       <PageTransition>
         <Routes location={location} key={location.pathname}>
@@ -31,18 +39,17 @@ const Harness = () => {
   )
 }
 
-describe('PageTransition query-string navigation', () => {
-  it('documents that a same-path query change leaves the transitioned page stale', async () => {
-    // Known defect: PageTransition only swaps displayChildren when the
-    // pathname changes. App passes a location snapshot into Routes, so a
-    // same-path ?q= update is not reflected in the page it renders.
-    const user = userEvent.setup()
+const renderHarness = (entry) =>
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <Harness />
+    </MemoryRouter>
+  )
 
-    render(
-      <MemoryRouter initialEntries={['/category/exterior?q=initial']}>
-        <Harness />
-      </MemoryRouter>
-    )
+describe('PageTransition query-string navigation', () => {
+  it('refreshes the transitioned page when only the query changes', async () => {
+    const user = userEvent.setup()
+    renderHarness('/category/exterior?q=initial')
 
     expect(screen.getByTestId('current-search').textContent).toBe('initial')
     expect(screen.getByTestId('transitioned-search').textContent).toBe('initial')
@@ -52,6 +59,25 @@ describe('PageTransition query-string navigation', () => {
     await waitFor(() =>
       expect(screen.getByTestId('current-search').textContent).toBe('updated')
     )
-    expect(screen.getByTestId('transitioned-search').textContent).toBe('initial')
+    await waitFor(() =>
+      expect(screen.getByTestId('transitioned-search').textContent).toBe('updated')
+    )
+  })
+
+  it('refreshes on an empty query and restores the previous query on back', async () => {
+    const user = userEvent.setup()
+    renderHarness('/category/exterior?q=initial')
+
+    await user.click(screen.getByRole('button', { name: 'Clear query' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('transitioned-search').textContent).toBe('none')
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Go back' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('transitioned-search').textContent).toBe('initial')
+    )
   })
 })

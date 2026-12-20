@@ -108,6 +108,7 @@ const BuySellPage = () => {
                                                 <input
                                                     type="number"
                                                     placeholder="Min"
+                                                    aria-label="Minimum price"
                                                     value={minPrice}
                                                     onChange={(e) => setMinPrice(e.target.value)}
                                                     className="buy-sell-price-input w-14 sm:w-20 bg-transparent px-2 py-1 text-sm text-white placeholder-gray-600 focus:outline-none text-center font-medium"
@@ -119,6 +120,7 @@ const BuySellPage = () => {
                                                 <input
                                                     type="number"
                                                     placeholder="Max"
+                                                    aria-label="Maximum price"
                                                     value={maxPrice}
                                                     onChange={(e) => setMaxPrice(e.target.value)}
                                                     className="buy-sell-price-input w-14 sm:w-20 bg-transparent px-2 py-1 text-sm text-white placeholder-gray-600 focus:outline-none text-center font-medium"
@@ -235,6 +237,25 @@ const BuySellPage = () => {
                                 transition={{ duration: 0.3, ease: "easeInOut" }}
                                 className={viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 p-5 lg:grid-cols-3 gap-6' : 'flex flex-col gap-6'}
                             >
+                                {filteredAndSortedInventory.length === 0 && (
+                                    <div
+                                        role="status"
+                                        className="flex flex-col items-center justify-center gap-3 border border-dashed border-white/15 px-6 py-16 text-center"
+                                        style={{ gridColumn: '1 / -1' }}
+                                    >
+                                        <p className="text-2xl font-bold text-white">No vehicles match</p>
+                                        <p className="max-w-md text-sm text-gray-400">
+                                            No listings fall within the selected price range. Widen it or clear the filter.
+                                        </p>
+                                        <button
+                                            type="button"
+                                            onClick={() => { setMinPrice(''); setMaxPrice(''); }}
+                                            className="btn btn-primary mt-2"
+                                        >
+                                            Clear price filter
+                                        </button>
+                                    </div>
+                                )}
                                 {filteredAndSortedInventory.map((car, index) => (
                                     <motion.div
                                         layout

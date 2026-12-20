@@ -10,6 +10,14 @@ const PageTransition = ({ children }) => {
     const containerRef = useRef(null);
     const isFirstLoad = useRef(true);
     const prevLocation = useRef(location.pathname);
+    const childrenRef = useRef(children);
+    const lastSyncedPathRef = useRef(location.pathname);
+
+    // Keep the latest children available to the same-path effect below
+    // without reading or writing refs during render.
+    useEffect(() => {
+        childrenRef.current = children;
+    });
 
     // Create 8 blocks for the swoosh effect
     const numBlocks = 8;
@@ -92,6 +100,18 @@ const PageTransition = ({ children }) => {
             tl.kill();
         };
     }, [location.pathname, children]);
+
+    // Same-path query/hash updates (?q=, #anchor) must refresh the rendered page
+    // without replaying the route transition. Pathname changes keep the
+    // animated swap above.
+    useEffect(() => {
+        if (isFirstLoad.current) return;
+
+        if (lastSyncedPathRef.current === location.pathname) {
+            setDisplayChildren(childrenRef.current);
+        }
+        lastSyncedPathRef.current = location.pathname;
+    }, [location.pathname, location.search, location.hash]);
 
     // All blocks use the same color
     const blockColors = Array(8).fill('#1a1a1a');

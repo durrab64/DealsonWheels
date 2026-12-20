@@ -206,6 +206,7 @@ const Navbar = () => {
             <input
               type="text"
               placeholder="Search for upgrades..."
+              aria-label="Search the catalog"
               className="search-input"
               value={searchValue}
               onChange={handleSearch}
@@ -431,6 +432,7 @@ const Navbar = () => {
                   <input
                     type="text"
                     placeholder="Search for upgrades..."
+                    aria-label="Search the catalog"
                     className="search-input"
                     value={searchValue}
                     onChange={handleSearch}
