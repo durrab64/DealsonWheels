@@ -86,6 +86,7 @@ const HomePage = () => {
                                 src={featured.image}
                                 alt={featured.name}
                                 fallbackIconSize={40}
+                                className="home-spotlight-image"
                             />
                         </div>
                         <div className="home-spotlight-body">
@@ -94,8 +95,11 @@ const HomePage = () => {
                                 {featured.name}
                             </h2>
                             <p className="ds-lede">{featured.description}</p>
-                            <p className="home-spotlight-price">{formatMoney(featured.price)}</p>
-                            <div>
+                            <div className="home-spotlight-meta">
+                                <p className="home-spotlight-price">{formatMoney(featured.price)}</p>
+                                <span className="home-spotlight-price-note">Catalog price</span>
+                            </div>
+                            <div className="home-spotlight-actions">
                                 <Link
                                     to={`/category/exterior/wheels/${featured.id}`}
                                     className="ds-btn ds-btn--primary"

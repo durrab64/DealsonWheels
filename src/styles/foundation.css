@@ -449,7 +449,10 @@
   }
 }
 
-/* ---- Homepage editorial spotlight ----------------------------------- */
+/* ---- Homepage editorial spotlight -----------------------------------
+   Product renders are transparent/black-backed, so the media column is a
+   framed stage with `contain`, never a cropped photo. The stage keeps a
+   deliberate aspect ratio instead of stretching to the text column. */
 
 .home-spotlight {
   display: grid;
@@ -462,35 +465,97 @@
 
 @media (min-width: 900px) {
   .home-spotlight {
-    grid-template-columns: 1.15fr 1fr;
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
   }
 }
 
 .home-spotlight-media {
   position: relative;
-  min-height: 320px;
-  background: #0a0a0a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  padding: clamp(1rem, 6%, 2.5rem);
+  border-bottom: 1px solid var(--dow-border);
+  background:
+    radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.08), transparent 62%),
+    #0a0a0a;
 }
 
 .home-spotlight-media > * {
-  position: absolute;
-  inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+}
+
+.home-spotlight-image {
+  mix-blend-mode: lighten;
+}
+
+@media (min-width: 900px) {
+  .home-spotlight-media {
+    aspect-ratio: auto;
+    min-height: 24rem;
+    border-bottom: 0;
+    border-right: 1px solid var(--dow-border);
+  }
 }
 
 .home-spotlight-body {
-  padding: clamp(1.5rem, 4vw, 3rem);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 0.9rem;
+  gap: 1rem;
+  min-width: 0;
+  padding: clamp(1.5rem, 4vw, 3rem);
+}
+
+.home-spotlight-body .ds-title {
+  margin: 0;
+  font-size: clamp(1.6rem, 2.6vw, 2.2rem);
+}
+
+.home-spotlight-body .ds-lede {
+  margin: 0;
+  max-width: 46ch;
+}
+
+.home-spotlight-meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--dow-border);
 }
 
 .home-spotlight-price {
-  font-size: 1.4rem;
+  margin: 0;
+  font-size: clamp(1.5rem, 2.2vw, 1.9rem);
   font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.home-spotlight-price-note {
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dow-text-faint);
+}
+
+.home-spotlight-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+@media (max-width: 480px) {
+  .home-spotlight-body {
+    padding: 1.25rem;
+  }
 }
 
 /* ---- Small storefront refinements ----------------------------------- */
@@ -671,41 +736,11 @@
   letter-spacing: -0.01em;
 }
 
-/* ---- Featured spotlight -------------------------------------------- */
-
-.home-spotlight {
-  grid-template-columns: 1.05fr 1fr;
-}
-
-.home-spotlight-media {
-  min-height: 380px;
-}
-
-.home-spotlight-body {
-  gap: 1rem;
-}
-
-.home-spotlight-price {
-  font-size: 1.6rem;
-  letter-spacing: -0.02em;
-}
-
-@media (max-width: 899px) {
-  .home-spotlight {
-    grid-template-columns: 1fr;
-  }
-  .home-spotlight-media {
-    min-height: 0;
-    aspect-ratio: 16 / 10;
-  }
-}
+/* ---- Category band rhythm ------------------------------------------ */
 
 @media (max-width: 480px) {
   .home-category-band .category-section {
     padding: 2.25rem 0;
-  }
-  .home-spotlight-media {
-    aspect-ratio: 4 / 3;
   }
 }
 
