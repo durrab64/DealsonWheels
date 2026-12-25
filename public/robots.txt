@@ -1,0 +1,16 @@
+# DealsOnWheels robots.txt
+# Canonical site: https://dealsonwheels-92e55.web.app/
+
+User-agent: *
+
+# Public pages and the vehicle/parts catalog are crawlable
+Allow: /
+
+# Exclude private or user-specific routes
+Disallow: /admin/
+Disallow: /cart/
+
+# Exclude search-result query permutations (non-indexable)
+Disallow: /*?q=
+
+Sitemap: https://dealsonwheels-92e55.web.app/sitemap.xml
