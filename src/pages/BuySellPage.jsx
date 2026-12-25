@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { List, Grid3x3, ChevronDown, MapPin, Heart, Check, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { getImageDims } from '../utils/imageDims';
 
 import { getVehicleListings } from '../data/vehicleRepository';
 import { formatMoney } from '../data/money';
@@ -274,6 +275,9 @@ const BuySellPage = () => {
                                                     src={car.image}
                                                     alt={car.name}
                                                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                                                    width={getImageDims(car.image).width}
+                                                    height={getImageDims(car.image).height}
+                                                    loading="lazy"
                                                 />
 
                                                 {/* Badge */}

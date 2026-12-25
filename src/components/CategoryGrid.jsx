@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { formatMoney } from '../data/money';
 import SafeImage from './SafeImage';
+import { getImageDims } from '../utils/imageDims';
 import { UNAVAILABLE_MANAGED_MESSAGE } from '../data/cartAvailability';
 
 const container = {
@@ -57,6 +58,8 @@ const CategoryGrid = ({ items, title, description, viewMode = 'grid', disableLin
                                                 alt={item.name}
                                                 referrerPolicy="no-referrer"
                                                 className="category-card-image-enhanced"
+                                                width={getImageDims(item.image).width}
+                                                height={getImageDims(item.image).height}
                                             />
                                             <div className="category-card-overlay-enhanced" />
                                             <div className="category-card-shine" />
@@ -150,6 +153,8 @@ const CategoryGrid = ({ items, title, description, viewMode = 'grid', disableLin
                                                 alt={item.name}
                                                 referrerPolicy="no-referrer"
                                                 className="category-card-image-enhanced"
+                                                width={getImageDims(item.image).width}
+                                                height={getImageDims(item.image).height}
                                             />
                                             <div className="category-card-overlay-enhanced" />
                                             <div className="category-card-shine" />
@@ -187,6 +192,8 @@ const CategoryGrid = ({ items, title, description, viewMode = 'grid', disableLin
                                             src={item.image}
                                             alt={item.name}
                                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                                            width={getImageDims(item.image).width}
+                                            height={getImageDims(item.image).height}
                                         />
 
                                         {/* Badge */}

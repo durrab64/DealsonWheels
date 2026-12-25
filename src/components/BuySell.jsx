@@ -110,6 +110,8 @@ const BuySell = () => {
                                 src="https://images.unsplash.com/photo-1552519507-da3b142c6e3d?q=80&w=2070&auto=format&fit=crop"
                                 alt="Premium Car"
                                 className="buy-sell-img"
+                                width={2070}
+                                height={1380}
                             />
                             <div className="image-overlay"></div>
                             <div className="image-glow"></div>

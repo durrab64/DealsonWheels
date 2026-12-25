@@ -2,6 +2,7 @@ import React, { useRef, useEffect } from 'react';
 import { ArrowUpRight, ArrowRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
+import { getImageDims } from '../utils/imageDims';
 
 const container = {
     hidden: { opacity: 0 },
@@ -30,7 +31,7 @@ const cardVariants = {
     }
 };
 
-const CategorySection = ({ title, items, id, type }) => {
+const CategorySection = ({ title, items, id, type, priority = false }) => {
     const scrollContainerRef = useRef(null);
     const animationFrameRef = useRef(null);
     const scrollSpeedRef = useRef(1.2); // Reduced from 1.8 for smoother performance
@@ -124,6 +125,9 @@ const CategorySection = ({ title, items, id, type }) => {
                                             alt={item.name}
                                             referrerPolicy="no-referrer"
                                             className="card-img-enhanced"
+                                            width={getImageDims(item.image).width}
+                                            height={getImageDims(item.image).height}
+                                            loading={priority && index < 2 ? 'eager' : 'lazy'}
                                         />
                                         <div className="card-overlay-enhanced" />
                                         <div className="card-shine-effect" />

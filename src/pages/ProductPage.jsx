@@ -7,6 +7,7 @@ import { useCart } from '../context/CartContext';
 import { formatMoney } from '../data/money';
 import { useManagedProducts } from '../hooks/useManagedProducts';
 import SafeImage from '../components/SafeImage';
+import { getImageDims } from '../utils/imageDims';
 import { UNAVAILABLE_MANAGED_MESSAGE } from '../data/cartAvailability';
 
 // Specification keys and feature lines that are unverified claims rather than
@@ -132,6 +133,10 @@ const ProductPage = () => {
                                 alt={product.name}
                                 referrerPolicy="no-referrer"
                                 className="w-full h-full object-cover"
+                                width={getImageDims(product.image).width}
+                                height={getImageDims(product.image).height}
+                                loading="eager"
+                                fetchPriority="high"
                             />
                         </div>
 

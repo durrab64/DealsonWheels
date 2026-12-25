@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import SafeImage from './SafeImage';
+import { getImageDims } from '../utils/imageDims';
 
 const SearchResults = ({ results, isOpen, onClose, searchQuery }) => {
     const navigate = useNavigate();
@@ -147,6 +148,8 @@ const SearchResults = ({ results, isOpen, onClose, searchQuery }) => {
                                                     objectFit: 'cover',
                                                     display: 'block'
                                                 }}
+                                                width={getImageDims(result.image).width}
+                                                height={getImageDims(result.image).height}
                                             />
                                             {/* Subtle shine effect */}
                                             <div style={{

@@ -4,6 +4,7 @@ import { Car, User, ArrowRight, Calendar, Gauge, CheckCircle, Star, ChevronDown,
 import './TradePage.css';
 import { formatMoney } from '../data/money';
 import SafeImage from '../components/SafeImage';
+import { getImageDims } from '../utils/imageDims';
 import { getVehicleListing } from '../data/vehicleRepository';
 
 const INITIAL_FORM = {
@@ -228,6 +229,8 @@ export default function TradePage() {
                                     src={listing.image}
                                     alt={listing.name}
                                     className="car-image"
+                                    width={getImageDims(listing.image).width}
+                                    height={getImageDims(listing.image).height}
                                 />
                                 <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, #111029, transparent)' }}></div>
                             </div>

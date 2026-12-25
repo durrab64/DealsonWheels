@@ -198,7 +198,7 @@ const Navbar = () => {
         <div className="container nav-content">
           <div className="logo">
             <Link to="/" className="block transition-all duration-700 ease-out hover:scale-110">
-              <img src="/logo.png" alt="DEALS ON WHEELS" className="w-auto" />
+              <img src="/logo.png" alt="DEALS ON WHEELS" className="w-auto" width="500" height="500" />
             </Link>
           </div>
 
@@ -422,7 +422,7 @@ const Navbar = () => {
               <div className="mobile-menu-header">
                 <div className="logo">
                   <Link to="/" onClick={closeMobileMenu}>
-                    <img src="/logo.png" alt="DEALS ON WHEELS" className="w-auto" />
+                    <img src="/logo.png" alt="DEALS ON WHEELS" className="w-auto" width="500" height="500" />
                   </Link>
                 </div>
                 <button

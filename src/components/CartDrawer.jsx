@@ -7,6 +7,7 @@ import { formatMoney } from '../data/money';
 import useDialogA11y from '../hooks/useDialogA11y';
 import GuestCartRecovery from './GuestCartRecovery';
 import SafeImage from './SafeImage';
+import { getImageDims } from '../utils/imageDims';
 
 const CartDrawer = () => {
     const {
@@ -106,6 +107,8 @@ const CartDrawer = () => {
                                                 alt={item.name}
                                                 fallbackIconSize={20}
                                                 className="w-full h-full object-cover"
+                                                width={getImageDims(item.image).width}
+                                                height={getImageDims(item.image).height}
                                             />
                                         </div>
                                         <div className="flex-1 flex flex-col justify-between">

@@ -6,6 +6,7 @@ import { formatMoney } from '../data/money';
 import { partitionCartItems, isCartItemUnavailable, UNAVAILABLE_MANAGED_MESSAGE } from '../data/cartAvailability';
 import GuestCartRecovery from '../components/GuestCartRecovery';
 import SafeImage from '../components/SafeImage';
+import { getImageDims } from '../utils/imageDims';
 import { GuestCartMigrationBanner } from '../components/GuestCartMigrationPrompt';
 
 const CartPage = () => {
@@ -69,6 +70,8 @@ const CartPage = () => {
                                             alt={item.name}
                                             fallbackIconSize={40}
                                             className="w-full h-full object-cover"
+                                            width={getImageDims(item.image).width}
+                                            height={getImageDims(item.image).height}
                                         />
                                     </div>
 

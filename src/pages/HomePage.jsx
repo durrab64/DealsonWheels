@@ -5,6 +5,7 @@ import Hero from '../components/Hero';
 import CategorySection from '../components/CategorySection';
 import BuySell from '../components/BuySell';
 import SafeImage from '../components/SafeImage';
+import { getImageDims } from '../utils/imageDims';
 
 import { getCategory, getGeneratedProducts } from '../data/catalogRepository';
 import { formatMoney } from '../data/money';
@@ -67,13 +68,14 @@ const HomePage = () => {
                 </div>
             </div>
 
-            {sections.map(({ type, category }) => (
+            {sections.map(({ type, category }, sectionIndex) => (
                 <div id={type} key={type} className="home-category-band">
                     <CategorySection
                         title={category.title || type}
                         items={category.items}
                         id={type}
                         type={type}
+                        priority={sectionIndex === 0}
                     />
                 </div>
             ))}
@@ -87,6 +89,8 @@ const HomePage = () => {
                                 alt={featured.name}
                                 fallbackIconSize={40}
                                 className="home-spotlight-image"
+                                width={getImageDims(featured.image).width}
+                                height={getImageDims(featured.image).height}
                             />
                         </div>
                         <div className="home-spotlight-body">

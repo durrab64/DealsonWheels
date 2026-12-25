@@ -4,6 +4,7 @@ import { ChevronRight, ShoppingCart, Star, Package, Truck, Shield, Check, Info, 
 import { motion } from 'framer-motion';
 import { getVehicleById } from '../data/vehicleRepository';
 import { formatMoney } from '../data/money';
+import { getImageDims } from '../utils/imageDims';
 
 const BuySellProductPage = () => {
     const { id } = useParams();
@@ -114,6 +115,8 @@ const BuySellProductPage = () => {
                                 src={product.image}
                                 alt={product.name}
                                 className="w-full h-full object-cover"
+                                width={getImageDims(product.image).width}
+                                height={getImageDims(product.image).height}
                             />
                             {product.badge && (
                                 <div className="absolute top-4 left-4">

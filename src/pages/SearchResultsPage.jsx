@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import SafeImage from '../components/SafeImage';
+import { getImageDims } from '../utils/imageDims';
 import { useManagedProducts } from '../hooks/useManagedProducts';
 import { searchProducts } from '../data/productSearch';
 import { formatMoney, createMoney } from '../data/money';
@@ -137,6 +138,8 @@ const SearchResultsPage = () => {
                                                     alt={result.name}
                                                     fallbackIconSize={28}
                                                     className="w-full h-full object-cover"
+                                                    width={getImageDims(result.image).width}
+                                                    height={getImageDims(result.image).height}
                                                 />
                                             </div>
                                             <div className="search-page-card-body">
